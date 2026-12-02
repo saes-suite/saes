@@ -95,7 +95,7 @@ class TypstTableRenderer(saes.TableRenderer):
 
 saes.TableRendererRegistry.register("typst", TypstTableRenderer)
 
-dataset = saes.load("datasets/swarmintelligence.csv")
+dataset = saes.datasets.load_metaheuristics()
 table = saes.generate_table(dataset, metric="HV")
 typst_bytes = saes.export_table(table, export_format="typst")
 ```

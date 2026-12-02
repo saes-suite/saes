@@ -12,6 +12,8 @@ from saes.domain.models import (
     BayesianRankResult,
     BlockedOmnibusResult,
     CriticalDistanceResult,
+    CSVInspectionResult,
+    CSVRepairResult,
     DataExplorationResult,
     EffectSizeForestResult,
     PerformanceProfilesResult,
@@ -96,6 +98,34 @@ class DatasetUpdateSchema(BaseModel):
     """Payload for updating or saving CSV dataset content."""
 
     content: str
+
+
+class BundledDatasetSchema(BaseModel):
+    """Metadata schema for a curated benchmark dataset shipped with SAES."""
+
+    name: str
+    filename: str
+    description: str
+
+
+class CSVInspectRequest(BaseModel):
+    """Request payload for backend CSV schema and row-level inspection."""
+
+    content: str
+
+
+class CSVRepairRequest(BaseModel):
+    """Request payload for backend CSV remapping, cell editing, and invalid-row cleanup."""
+
+    content: str
+    column_mapping: dict[str, str] | None = None
+    cell_edits: dict[int, dict[str, str]] | None = None
+    drop_row_indices: list[int] | None = None
+    drop_invalid_rows: bool = False
+
+
+CSVInspectionResponse = CSVInspectionResult
+CSVRepairResponse = CSVRepairResult
 
 
 class RankingAnalysisResponse(BaseModel):

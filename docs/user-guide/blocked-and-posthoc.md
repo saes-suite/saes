@@ -14,7 +14,7 @@ When benchmarking $k \ge 3$ algorithms across $N \ge 2$ benchmark instances, obs
 ```python
 import saes
 
-ds = saes.load("datasets/swarmintelligence.csv")
+ds = saes.datasets.load_metaheuristics()
 
 cd = saes.statistics.friedman_nemenyi(ds, metric="HV", alpha=0.05)
 aligned = saes.statistics.friedman_aligned_ranks(ds, metric="HV", alpha=0.05)

@@ -91,8 +91,8 @@ class PlackettLucePlotGenerator(Plotter):
         colors = [color_map[a] for a in algos]
         probs = [it.prob_best for it in res.items]
         exp_ranks = [it.expected_rank for it in res.items]
-        ci_low = [it.expected_rank - it.rank_ci_lower for it in res.items]
-        ci_high = [it.rank_ci_upper - it.expected_rank for it in res.items]
+        ci_low = [max(0.0, it.expected_rank - it.rank_ci_lower) for it in res.items]
+        ci_high = [max(0.0, it.rank_ci_upper - it.expected_rank) for it in res.items]
         y_pos = np.arange(len(algos))
 
         fig, (ax1, ax2) = plt.subplots(1, 2, figsize=figsize, dpi=150, sharey=True)
@@ -187,8 +187,8 @@ class PlackettLucePlotGenerator(Plotter):
                 error_x={
                     "type": "data",
                     "symmetric": False,
-                    "array": [it.rank_ci_upper - it.expected_rank for it in res.items],
-                    "arrayminus": [it.expected_rank - it.rank_ci_lower for it in res.items],
+                    "array": [max(0.0, it.rank_ci_upper - it.expected_rank) for it in res.items],
+                    "arrayminus": [max(0.0, it.expected_rank - it.rank_ci_lower) for it in res.items],
                     "color": "#475569",
                     "thickness": 2,
                 },

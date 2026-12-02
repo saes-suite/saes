@@ -1109,3 +1109,65 @@ class ReproducibilityResult(BaseModel):
     jupyter_notebook_json: str
     manifest: EnvironmentManifest
 
+
+class CSVRowIssue(BaseModel):
+    """Single row/cell structural or type issue detected during CSV inspection."""
+
+    model_config = ConfigDict(frozen=True)
+
+    row_index: int  # 1-indexed data row (line 2 of CSV file is row 1)
+    column: str
+    issue_type: str
+    found_value: str = ""
+    message: str
+
+
+class CSVInspectionResult(BaseModel):
+    """Comprehensive schema, mapping, and row-level inspection report for raw CSV text."""
+
+    model_config = ConfigDict(frozen=True)
+
+    is_valid: bool
+    headers: list[str] = Field(default_factory=list)
+    required_columns: list[str] = Field(default_factory=list)
+    missing_columns: list[str] = Field(default_factory=list)
+    suggested_mapping: dict[str, str] = Field(default_factory=dict)
+    total_rows: int = 0
+    valid_rows: int = 0
+    problematic_rows: int = 0
+    problematic_row_indices: list[int] = Field(default_factory=list)
+    issues: list[CSVRowIssue] = Field(default_factory=list)
+
+    def summary(self) -> str:
+        """Return concise human-readable inspection summary."""
+        status = "VALID" if self.is_valid else "INVALID"
+        parts = [
+            f"CSV Inspection [{status}]: {self.valid_rows}/{self.total_rows} valid rows",
+            f"issues={len(self.issues)}",
+        ]
+        if self.missing_columns:
+            parts.append(f"missing_columns={', '.join(self.missing_columns)}")
+        return " | ".join(parts)
+
+
+class CSVRepairResult(BaseModel):
+    """Outcome of applying column remapping, cell edits, or invalid-row removal to raw CSV text."""
+
+    model_config = ConfigDict(frozen=True)
+
+    repaired_csv: str
+    dropped_rows: int = 0
+    edited_cells: int = 0
+    applied_mapping: dict[str, str] = Field(default_factory=dict)
+    remaining_issues: int = 0
+    is_valid: bool = True
+
+    def summary(self) -> str:
+        """Return concise human-readable repair summary."""
+        return (
+            f"CSV Repair [{'VALID' if self.is_valid else 'NEEDS_REVIEW'}]: "
+            f"edited_cells={self.edited_cells}, dropped_rows={self.dropped_rows}, "
+            f"remaining_issues={self.remaining_issues}"
+        )
+
+

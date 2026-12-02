@@ -13,7 +13,7 @@ Following **Benavoli et al. (2017)** (*JMLR*), SAES evaluates pairwise multi-ins
 ```python
 import saes
 
-ds = saes.load("datasets/swarmintelligence.csv")
+ds = saes.datasets.load_metaheuristics()
 bayes = saes.statistics.bayesian_signed_rank(
     ds,
     metric="HV",

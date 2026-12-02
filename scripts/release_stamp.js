@@ -165,6 +165,16 @@ function main() {
     console.log(`✅ package.json version bumped to ${nextVersion}`);
   }
 
+  // Update CITATION.cff if present
+  const citationPath = path.resolve("CITATION.cff");
+  if (fs.existsSync(citationPath)) {
+    let citationContent = fs.readFileSync(citationPath, "utf-8");
+    citationContent = citationContent.replace(/^version:\s*".*?"/m, `version: "${nextVersion}"`);
+    citationContent = citationContent.replace(/^date-released:\s*".*?"/m, `date-released: "${date}"`);
+    fs.writeFileSync(citationPath, citationContent);
+    console.log(`✅ CITATION.cff version bumped to ${nextVersion} (${date})`);
+  }
+
   console.log(`\n✅ Changelog stamped as ${release}`);
   console.log(`✅ Version bumped to ${nextVersion}`);
 }

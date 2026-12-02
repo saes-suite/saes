@@ -2,6 +2,7 @@
 
 from typing import Any
 
+import saes.datasets as datasets
 import saes.plugins as plugins
 from saes._version import __version__ as __version__
 from saes.api import (
@@ -15,10 +16,12 @@ from saes.api import (
     export_table,
     generate_reproducibility_artifacts,
     generate_table,
+    inspect_csv,
     load,
     plot,
     power,
     profiles,
+    repair_csv,
     reproducibility,
     statistics,
     tost,
@@ -44,6 +47,9 @@ from saes.domain.models import (
     BayesianRankResult,
     BlockedOmnibusResult,
     CriticalDistanceResult,
+    CSVInspectionResult,
+    CSVRepairResult,
+    CSVRowIssue,
     DataExplorationResult,
     Dataset,
     EffectSizeComparisonItem,
@@ -87,6 +93,9 @@ __all__ = [
     "ValidationReport",
     "AlgorithmRankItem",
     "CriticalDistanceResult",
+    "CSVRowIssue",
+    "CSVInspectionResult",
+    "CSVRepairResult",
     "BlockedOmnibusResult",
     "BayesianPosteriorItem",
     "BayesianRankResult",
@@ -117,6 +126,7 @@ __all__ = [
     "PluginManifest",
     "SAESPlugin",
     "PluginRegistry",
+    "datasets",
     "plugins",
     "SAESError",
     "InputError",
@@ -127,6 +137,8 @@ __all__ = [
     "InfrastructureError",
     "load",
     "validate",
+    "inspect_csv",
+    "repair_csv",
     "analyze",
     "generate_table",
     "export_table",

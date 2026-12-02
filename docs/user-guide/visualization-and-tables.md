@@ -13,7 +13,7 @@ All {{ saes_plotters_count }} plotters below are introspected live from `saes.Pl
 ```python
 import saes
 
-ds = saes.load("datasets/swarmintelligence.csv")
+ds = saes.datasets.load_metaheuristics()
 svg_bytes, _, _ = saes.export_plot(
     ds,
     plot_type="effect-size-forest",

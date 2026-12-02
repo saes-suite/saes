@@ -16,18 +16,25 @@ SAES validates every benchmark dataset against a strict six-column tidy schema:
 | `maximize` | `bool` | `True` | `True` if higher values are better, `False` otherwise |
 
 !!! tip "Bundled Benchmark Datasets"
-    `saes` ships with two real benchmark datasets under `datasets/`:
+    `saes` ships with nine curated benchmark datasets packaged directly inside `saes.data` and accessible via `saes.datasets` (`saes.datasets.list_datasets()`):
 
-    - `datasets/swarmintelligence.csv` — 7 multi-objective optimizers × 12 DTLZ/ZDT instances × 7 quality indicators.
-    - `datasets/ml_data.csv` — 4 ML classifiers (`KNN`, `MLP`, `RandomForest`, `SVM`) across accuracy and loss.
+    - `saes.datasets.load_metaheuristics()` (`metaheuristics_benchmark.csv`) — 7 multi-objective optimizers × 12 DTLZ/ZDT instances × 7 quality indicators × 25 runs (14,700 rows).
+    - `saes.datasets.load_zcat_benchmark()` (`zcat_moo_benchmark.csv`) — 5 MOEAs (`MOEAD`, `MOEADDE`, `NSGAII`, `NSGAIIDE`, `SMPSO`) × 20 ZCAT problems × 4 indicators (`EP`, `HV`, `IGD+`, `NHV`) × 30 runs (12,000 rows).
+    - `saes.datasets.load_ml_multidataset()` (`ml_multidataset_cv.csv`) — 6 real `scikit-learn` classifiers × 15 real UCI/OpenML/NASA datasets × 3 metrics (`accuracy`, `f1_macro`, `log_loss`) × 30 paired 3×10-fold CV splits (8,100 rows).
+    - `saes.datasets.load_continuous_blackbox()` (`continuous_blackbox_benchmark.csv`) — 6 derivative-free stochastic optimizers × 15 shifted 10D continuous functions × 2 metrics (`best_fitness`, `runtime_ms`) × 30 runs under an equal 2,000-evaluation budget (5,400 rows).
+    - `saes.datasets.load_moo_indicators()` (`moo_pareto_indicators.csv`) — 4 MOEAs (`MOEA/D`, `NSGA-II`, `SMPSO`, `SPEA2`) × 4 ZDT/DTLZ instances × 5 Pareto indicators (960 rows).
+    - `saes.datasets.load_ml_benchmark()` (`ml_classification_cv.csv`) — 4 ML classifiers (`KNN`, `MLP`, `RandomForest`, `SVM`) across accuracy and loss (480 rows).
+    - `saes.datasets.load_continuous_optimization()` (`continuous_optimization_fitness.csv`) — 3 optimizers (`DE`, `GA`, `PSO`) × 4 continuous functions minimizing `Fitness` (120 rows).
+    - `saes.datasets.load_optimization_scores()` (`continuous_optimization_scores.csv`) — 3 optimizers × 3 functions maximizing percentage-scale `Score` (90 rows).
+    - `saes.datasets.load_optimization_low_scale()` (`continuous_optimization_low_scale.csv`) — 3 optimizers × 3 functions maximizing small-scale `Score` (90 rows).
 
 ## 2. End-to-End Python Workflow
 
 ```python
 import saes
 
-# 1. Load & validate
-ds = saes.load("datasets/swarmintelligence.csv")
+# 1. Load & validate (use saes.load("your_file.csv") for custom benchmark files)
+ds = saes.datasets.load_metaheuristics()
 val = saes.validate(ds)
 assert val.is_valid, f"Validation failed: {val.issues}"
 
