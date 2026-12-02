@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [Released]
+
+## [2.2.0] — 2026-12-02 (@rorro6787)
+
 ### Added
 
 - Packaged 9 curated benchmark datasets directly inside `saes.data` — including 3 large multi-domain benchmarks (`zcat_moo_benchmark.csv` [12,000 rows, 5 MOEAs × 20 ZCAT problems], `ml_multidataset_cv.csv` [8,100 rows, 6 real `scikit-learn` classifiers × 15 real UCI/OpenML/NASA datasets × 30 paired 3×10-fold CV splits], and `continuous_blackbox_benchmark.csv` [5,400 rows, 6 derivative-free optimizers × 15 shifted 10D functions]) alongside `metaheuristics_benchmark.csv` (14,700 rows), `moo_pareto_indicators.csv` (960 rows), `ml_classification_cv.csv` (480 rows), `continuous_optimization_fitness.csv`, `continuous_optimization_scores.csv`, and `continuous_optimization_low_scale.csv` — while keeping `/datasets/` gitignored for runtime user storage; exposed programmatically through `saes.datasets` (`list_datasets`, `describe_datasets`, `load_dataset`, `dataset_path`, `load_metaheuristics`, `load_zcat_benchmark`, `load_ml_multidataset`, `load_continuous_blackbox`, `load_moo_indicators`, `load_ml_benchmark`, `load_continuous_optimization`, `load_optimization_scores`, `load_optimization_low_scale`) and `GET /api/v1/datasets/bundled`.
@@ -22,8 +26,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 
 - Clamped asymmetric error-bar deltas (`max(0.0, ...)`) in `PlackettLucePlotGenerator` (`plot` and `plot_interactive`) so strongly concentrated discrete posterior rank distributions (where the 95% quantile credible interval collapses while the mean expected rank differs slightly) never raise a negative-`xerr` `ValueError` in Matplotlib.
-
-## [Released]
+- Split GitHub Pages publishing in `.github/workflows/release.yml` into separate `build-docs` and `deploy-docs` jobs to eliminate the same-job artifact indexing race condition (`Found 0 artifact(s)` in `actions/deploy-pages@v4`), and staged `CITATION.cff` during automated release commits.
 
 ## [2.1.1] — 2026-11-27 (@rorro6787)
 
