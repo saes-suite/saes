@@ -120,6 +120,8 @@ jobs:
           )
           match = pattern.search(text)
           notes = match.group(0).strip() if match else f"Release v{version}"
+          pypi_url = f"https://pypi.org/project/saes/{version}/"
+          notes = f"{notes}\n\n---\n\n**PyPI:** [saes {version}]({pypi_url})"
           pathlib.Path("release_notes.md").write_text(notes + "\n", encoding="utf-8")
           EOF
           gh release create "v${VERSION}" \

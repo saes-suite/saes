@@ -126,3 +126,214 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Decoupled and extracted `chat`, `mcp`, and `plugins` into the dedicated `saes-ai` package.
 - `saes.server.app` now dynamically mounts `saes_ai.server.routes` when `saes-ai` is installed without internal legacy fallbacks.
 - Cleaned core dependencies by removing `chat` extra and delegating AI tooling to `[ai]` optional extra (`saes-ai`).
+
+## [1.5.0] — 2025-11-21 (@rorro6787)
+
+### Added
+
+- **Reproducibility support**: Added `seed` parameter to Bayesian statistical tests (`bayesian_sign_test`, `bayesian_signed_rank_test`) for deterministic results.
+- **Reproducibility support**: Added `seed` parameter to `HistoPlot` class for consistent jitter in histogram generation.
+- **Multi-platform CI**: Comprehensive GitHub Actions workflow testing on Windows, Linux (Ubuntu), and macOS.
+- **Smoke tests**: Added automated smoke tests for CLI and API functionality across all platforms.
+- **Environment files**: Added `requirements.txt`, `requirements-dev.txt`, and `environment.yml` for broader compatibility.
+- **Headless mode documentation**: Complete documentation and examples for running SAES without display (CI/CD, servers).
+- **Headless mode examples**: Python and shell script examples for automated workflows (`examples/headless_mode_example.py`, `examples/headless_cli_example.sh`, `examples/headless_cli_example.bat`).
+- **New test suite**: Added `test_bayesian_seed.py` specifically for verifying seed reproducibility.
+- **Documentation**: New reproducibility documentation page (`docs/usage/reproducibility.rst`) with best practices.
+
+### Changed
+
+- Updated `test_bayesian.py` to demonstrate both seed parameter usage and backward compatibility.
+- Enhanced `README.md` with sections on reproducibility and headless mode.
+- Improved documentation structure to include reproducibility guidance.
+
+### Fixed
+
+- Ensured all random operations can be made deterministic for reproducible research.
+
+## [1.4.0] — 2025-11-15 (@rorro6787)
+
+### Added
+
+- Comprehensive test suite for Bayesian statistical tests (`bayesian_sign_test`, `bayesian_signed_rank_test`).
+- Code of Conduct based on Contributor Covenant v2.1.
+- `.editorconfig` file for consistent code style across editors.
+- `.pre-commit-config.yaml` for automated code quality checks (`black`, `flake8`, `isort`).
+
+### Changed
+
+- **BREAKING**: Renamed plot modules to lowercase for Python naming consistency:
+  - `SAES.plots.CDplot` → `SAES.plots.cdplot`
+  - `SAES.plots.HistoPlot` → `SAES.plots.histoplot`
+  - `SAES.plots.Pplot` → `SAES.plots.pplot`
+- Migrated from `pip`/`venv` to `uv` for faster, more reliable dependency management.
+- Reorganized dependencies in `pyproject.toml` into logical groups:
+  - Runtime dependencies (core functionality)
+  - `[test]`: Testing dependencies
+  - `[dev]`: Development tools (`black`, `flake8`, `mypy`, `isort`, `pre-commit`)
+  - `[docs]`: Documentation generation (Sphinx)
+  - `[html]`: HTML notebook generation (`papermill`, `nbconvert`)
+- Expanded `CONTRIBUTING.md` with detailed setup instructions using `uv`.
+- Updated `README.md` with `uv` installation instructions.
+- Improved documentation in `docs/conf.py` to dynamically read version from `version.txt`.
+- Updated GitHub Actions workflows to use `uv` for dependency installation.
+- Updated all notebooks to use new lowercase plot module names.
+
+### Fixed
+
+- Corrected `'frtom'` typo to `'from'` in all plot module docstrings (23 instances across 5 files).
+- Removed debug code (`if __name__ == "__main__"` block) from `HistoPlot.py`.
+- Fixed `pyproject.toml` structure (moved `requires-python` to correct location).
+- Restored corrupted `boxplot.py` and `violin.py` files.
+
+### Documentation
+
+- Populated `CHANGELOG.md` with complete version history from v0.5.1 to v1.3.6.
+- Replaced generic TODO comment in `apv_procedures.py` with comprehensive module docstring.
+- Added detailed examples and usage instructions throughout documentation.
+
+## [1.3.6] — 2025-03-18 (@rorro6787)
+
+### Added
+
+- Added `HistoPlot` visualization.
+- Added Violin Plot visualization.
+
+## [1.3.5] — 2025-03-13 (@rorro6787)
+
+### Added
+
+- Added ML notebook example.
+- Added Friedman Aligned Ranks, Quade, ANOVA, and T-Test statistical tests.
+- Added Friedman p-values, ANOVA, T-Test, and T-Test pivot tables.
+
+### Changed
+
+- Use of mean/median as estimator of best and second-best performing algorithm in LaTeX tables.
+
+## [1.3.4] — 2025-03-06 (@rorro6787)
+
+### Added
+
+- Added scientific article references to all implementations.
+- Bayesian posterior graphs now include a frequency bar for better visualization.
+
+### Fixed
+
+- Fixed dependencies compatibility with Google Colab.
+
+## [1.3.2] — 2025-03-06 (@rorro6787)
+
+### Added
+
+- Added flexibility in the size of the Bayesian posterior graph.
+- Added option to choose the pivot algorithm manually in the Wilcoxon pivot table.
+
+### Security
+
+- Fixed dependency vulnerability issues.
+
+## [1.3.1] — 2025-03-05 (@rorro6787)
+
+### Fixed
+
+- Fixed problem in the `Pplot` generator that released incoherent results when comparing `alg1-alg2` vs. `alg2-alg1`.
+
+## [1.3.0] — 2025-03-05 (@rorro6787)
+
+### Added
+
+- Added a new type of plot: the Bayesian Posterior Plot (`Pplot`).
+
+## [1.2.0] — 2025-03-04 (@rorro6787)
+
+### Added
+
+- Added an HTML module for easy and intuitive HTML report generation.
+- Added unit tests for all modules of the `SAES` library.
+
+### Documentation
+
+- Updated `README.md` and documentation with the HTML module.
+
+## [1.1.0] — 2025-02-26 (@rorro6787)
+
+### Added
+
+- Added a multi-objective module for Pareto front plots in 2D, 3D, and parallel coordinates graphs for higher dimensions.
+- Added extra notebooks with multi-objective optimization examples.
+
+### Changed
+
+- Changed structure of LaTeX tables, boxplot, and `cdplot` to object-oriented.
+- Updated command-line interface.
+- Updated documentation for multi-objective setup.
+- Changed structure of unit tests (WIP).
+
+## [1.0.3] — 2025-02-07 (@rorro6787)
+
+### Fixed
+
+- Fixed bug where datasets that were not diverse enough threw an exception.
+
+## [1.0.2] — 2025-02-06 (@rorro6787)
+
+### Fixed
+
+- Fixed bug where the Friedman dataframe did not include the Friedman results column.
+
+## [1.0.1] — 2025-02-06 (@rorro6787)
+
+### Added
+
+- Added tutorial in `multiobjective_optimization.ipynb` to download HTML without code.
+- Added extra dependencies.
+
+### Documentation
+
+- Updated information in `README.md`.
+
+## [1.0.0] — 2025-02-05 (@rorro6787)
+
+### Added
+
+- Added possibility to generate LaTeX tables in vertical orientation.
+
+### Changed
+
+- Updated documentation to showcase command-line features.
+- Changed notebooks structure.
+
+### Fixed
+
+- Fixed various bugs.
+
+## [0.6.0] — 2025-02-03 (@rorro6787)
+
+### Added
+
+- Added command-line executables.
+- Added IQR tables to the median tables.
+- Added exponential number format in tables.
+- Added SAES tutorial and usage template to the notebooks structure.
+
+### Changed
+
+- Updated `README.md` and SAES documentation.
+
+### Fixed
+
+- Fixed CD plot bug where all CD plots were identical.
+- Fixed various bugs.
+
+## [0.5.1] — 2025-01-21 (@rorro6787)
+
+### Added
+
+- **Seamless CSV data processing**: Import and preprocess experiment results effortlessly, handling datasets of varying sizes.
+- **Statistical analysis**:
+  - Parametric tests: Normality test.
+  - Non-parametric tests: Friedman test, Wilcoxon signed-rank test.
+  - Post-hoc analysis: Nemenyi test (critical distance).
+- **Report generation**: Automated LaTeX reports with Median table, Median table with Friedman test, Median table with Wilcoxon pairwise test (pivot-based), and Pairwise Wilcoxon test table (1-to-1 comparison).
+- **Visualization**: Boxplot graphs for algorithm comparison and Critical Distance plots for statistical significance.
