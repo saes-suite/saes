@@ -7,6 +7,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Packaged 9 curated benchmark datasets directly inside `saes.data` — including 3 large multi-domain benchmarks (`zcat_moo_benchmark.csv` [12,000 rows, 5 MOEAs × 20 ZCAT problems], `ml_multidataset_cv.csv` [8,100 rows, 6 real `scikit-learn` classifiers × 15 real UCI/OpenML/NASA datasets × 30 paired 3×10-fold CV splits], and `continuous_blackbox_benchmark.csv` [5,400 rows, 6 derivative-free optimizers × 15 shifted 10D functions]) alongside `metaheuristics_benchmark.csv` (14,700 rows), `moo_pareto_indicators.csv` (960 rows), `ml_classification_cv.csv` (480 rows), `continuous_optimization_fitness.csv`, `continuous_optimization_scores.csv`, and `continuous_optimization_low_scale.csv` — while keeping `/datasets/` gitignored for runtime user storage; exposed programmatically through `saes.datasets` (`list_datasets`, `describe_datasets`, `load_dataset`, `dataset_path`, `load_metaheuristics`, `load_zcat_benchmark`, `load_ml_multidataset`, `load_continuous_blackbox`, `load_moo_indicators`, `load_ml_benchmark`, `load_continuous_optimization`, `load_optimization_scores`, `load_optimization_low_scale`) and `GET /api/v1/datasets/bundled`.
+- Added programmatic CSV inspection and repair APIs (`saes.inspect_csv`, `saes.repair_csv`, `CSVRowIssue`, `CSVInspectionResult`, `CSVRepairResult`) backed by `DatasetValidator` rules, exposed via `POST /api/v1/datasets/inspect` and `POST /api/v1/datasets/repair`.
+- Added deterministic, headless-ready (`MPLBACKEND=Agg`) multi-domain reproducibility artifacts under `examples/` (`case_study_metaheuristics.py`, `case_study_continuous.py`, `case_study_ml.py`, an exhaustive 9-section `saes_walkthrough.ipynb`, `smoke_test.sh`, and `README.md`) plus PEP 723 dataset provenance scripts under `scripts/benchmarks/`, verified by automated integration tests.
+
+### Changed
+
+- Updated `README.md`, Quickstart, Tutorials, User Guides, and API Reference to load bundled datasets via `saes.datasets` so all code snippets execute out of the box after `pip install saes`.
+- Removed stale MCP server references from `docs/rest-api.md`.
+- Completed `CITATION.cff` with version, release date, author affiliations, and PyPI artifact URL, wired `scripts/release_stamp.js` to bump `CITATION.cff` automatically on release, and updated PyPI development status classifier in `pyproject.toml` to `5 - Production/Stable`.
+
+### Fixed
+
+- Clamped asymmetric error-bar deltas (`max(0.0, ...)`) in `PlackettLucePlotGenerator` (`plot` and `plot_interactive`) so strongly concentrated discrete posterior rank distributions (where the 95% quantile credible interval collapses while the mean expected rank differs slightly) never raise a negative-`xerr` `ValueError` in Matplotlib.
+
 ## [Released]
 
 ## [2.1.1] — 2026-11-27 (@rorro6787)

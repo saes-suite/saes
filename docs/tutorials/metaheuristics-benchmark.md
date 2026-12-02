@@ -1,13 +1,13 @@
 # Tutorial 1: Multi-Objective Metaheuristics Benchmark
 
-This tutorial walks through a complete frequentist, Bayesian, and meta-benchmarking evaluation of 7 multi-objective particle swarm and evolutionary optimizers (`AutoMOPSOD`, `AutoMOPSORE`, `AutoMOPSOW`, `AutoMOPSOZ`, `NSGAII`, `OMOPSO`, `SMPSO`) across 12 DTLZ/ZDT benchmark instances using the bundled `datasets/swarmintelligence.csv`.
+This tutorial walks through a complete frequentist, Bayesian, and meta-benchmarking evaluation of 7 multi-objective particle swarm and evolutionary optimizers (`AutoMOPSOD`, `AutoMOPSORE`, `AutoMOPSOW`, `AutoMOPSOZ`, `NSGAII`, `OMOPSO`, `SMPSO`) across 12 DTLZ/ZDT benchmark instances using the bundled `saes.datasets.load_metaheuristics()` (`metaheuristics_benchmark.csv`).
 
 ## 1. Load, Validate, and Explore the Dataset
 
 ```python
 import saes
 
-ds = saes.load("datasets/swarmintelligence.csv")
+ds = saes.datasets.load_metaheuristics()
 val = saes.validate(ds)
 assert val.is_valid, f"Validation failed: {val.issues}"
 
@@ -123,6 +123,6 @@ latex_bytes = saes.export_table(tbl, export_format="latex")
 svg_bytes, _, _ = saes.export_plot(ds, plot_type="critical-distance", metric="HV", export_format="svg")
 
 # FAIR reproducibility pack (Python script, Jupyter notebook, SHA-256 manifest)
-repro = saes.reproducibility(ds, metric="HV", alpha=0.05, filename="swarmintelligence.csv")
+repro = saes.reproducibility(ds, metric="HV", alpha=0.05, filename="metaheuristics_benchmark.csv")
 print("Statsmodels version:", repro.manifest.statsmodels_version)
 ```

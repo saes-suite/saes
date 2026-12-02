@@ -83,6 +83,7 @@ from saes.stats.ranking import (
 )
 from saes.stats.tables import StatisticalTableGenerator, export_statistical_table
 from saes.stats.ttest import IndependentTTest, PairedTTest, WelchTTest
+from saes.validation.inspector import inspect_csv, repair_csv
 
 
 def load(source: Any) -> Dataset:
@@ -928,6 +929,8 @@ statistics = StatisticsNamespace()
 __all__ = [
     "load",
     "validate",
+    "inspect_csv",
+    "repair_csv",
     "analyze",
     "plot",
     "export_plot",

@@ -16,6 +16,11 @@ from saes.server.helpers import (
 from saes.server.schemas import (
     AnalysisResponse,
     BayesianCorrelatedTResponse,
+    BundledDatasetSchema,
+    CSVInspectionResponse,
+    CSVInspectRequest,
+    CSVRepairRequest,
+    CSVRepairResponse,
     DataExplorationResponse,
     DatasetDetailSchema,
     DatasetItemSchema,
@@ -73,6 +78,30 @@ def list_datasets() -> list[DatasetItemSchema]:
         if p.is_file():
             items.append(_build_dataset_item(p))
     return items
+
+
+@router.get("/bundled", response_model=list[BundledDatasetSchema])
+def list_bundled_datasets() -> list[BundledDatasetSchema]:
+    """List curated benchmark datasets packaged directly inside ``saes``."""
+    return [BundledDatasetSchema(**item) for item in saes.datasets.describe_datasets()]
+
+
+@router.post("/inspect", response_model=CSVInspectionResponse)
+def inspect_dataset_csv(payload: CSVInspectRequest) -> CSVInspectionResponse:
+    """Inspect raw CSV text for schema completeness, column mapping, and row-level issues."""
+    return saes.inspect_csv(payload.content)
+
+
+@router.post("/repair", response_model=CSVRepairResponse)
+def repair_dataset_csv(payload: CSVRepairRequest) -> CSVRepairResponse:
+    """Apply column remapping, cell edits, and/or invalid-row cleanup to raw CSV text."""
+    return saes.repair_csv(
+        payload.content,
+        column_mapping=payload.column_mapping,
+        cell_edits=payload.cell_edits,
+        drop_row_indices=payload.drop_row_indices,
+        drop_invalid_rows=payload.drop_invalid_rows,
+    )
 
 
 @router.post("/upload", response_model=DatasetItemSchema)

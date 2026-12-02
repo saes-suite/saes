@@ -63,8 +63,8 @@ pip install "saes[all]"
 ```python
 import saes
 
-# 1. Load and strictly validate a tidy 6-column benchmark CSV
-dataset = saes.load("datasets/swarmintelligence.csv")
+# 1. Load a bundled benchmark dataset (or pass any CSV path to saes.load("benchmark.csv"))
+dataset = saes.datasets.load_metaheuristics()
 assert saes.validate(dataset).is_valid
 
 # 2. Explore distributions, normality, and dataset-aware test recommendations

@@ -1,6 +1,9 @@
 # Tutorial 2: Machine Learning Cross-Validation, Correlated Bayesian $t$-Test & Equivalence (TOST)
 
-This tutorial demonstrates evaluating four classifiers (`KNN`, `MLP`, `RandomForest`, `SVM`) on accuracy and loss across matched cross-validation folds using `datasets/ml_data.csv`, highlighting **explicit pairing**, the **Bayesian Correlated $t$-test** (Nadeau & Bengio 2003; Benavoli et al. 2017), **sensitivity (MDES)** analysis, and **TOST equivalence testing** (Schuirmann 1987; Lakens 2017).
+This tutorial demonstrates evaluating four classifiers (`KNN`, `MLP`, `RandomForest`, `SVM`) on accuracy and loss across matched cross-validation folds using the bundled `saes.datasets.load_ml_benchmark()` dataset, highlighting **explicit pairing**, the **Bayesian Correlated $t$-test** (Nadeau & Bengio 2003; Benavoli et al. 2017), **sensitivity (MDES)** analysis, and **TOST equivalence testing** (Schuirmann 1987; Lakens 2017).
+
+!!! tip "Larger Multi-Dataset Benchmark"
+    For multi-dataset classifier benchmarking across 15 real UCI/OpenML/NASA datasets (6 real `scikit-learn` classifiers × 30 paired 3×10-fold CV splits = 8,100 rows), use `saes.datasets.load_ml_multidataset()` (see `examples/case_study_ml.py`).
 
 ## 1. Load & Analyze Matched Cross-Validation Folds (`paired=True`)
 
@@ -9,7 +12,7 @@ Unlike independent stochastic optimization runs (`paired=False`), classifiers ev
 ```python
 import saes
 
-ds = saes.load("datasets/ml_data.csv")
+ds = saes.datasets.load_ml_benchmark()
 assert saes.validate(ds).is_valid
 
 # Automated analysis explicitly declaring matched CV folds
@@ -20,7 +23,7 @@ print(report.to_dataframe()[["instance", "metric", "test_name", "p_value", "effe
 <figure class="saes-figure" markdown>
 ![Critical Distance Diagram on ML Accuracy](../assets/figures/ml_cd_accuracy.svg)
 <figcaption>
-<strong>Classifier Ranking (Accuracy):</strong> Friedman + Nemenyi Critical Distance diagram generated directly from <code>datasets/ml_data.csv</code>.
+<strong>Classifier Ranking (Accuracy):</strong> Friedman + Nemenyi Critical Distance diagram generated directly from the bundled <code>ml_classification_cv.csv</code> benchmark.
 </figcaption>
 </figure>
 

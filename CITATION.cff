@@ -2,16 +2,22 @@ cff-version: 1.2.0
 message: "If you use SAES in scientific publications or empirical algorithm benchmarks, please cite it as below."
 type: software
 title: "SAES: Stochastic Algorithm Evaluation Suite"
+version: "2.1.1"
+date-released: "2026-11-27"
 abstract: >-
   Open-source scientific Python library for rigorous frequentist, exact Bayesian,
-  equivalence (TOST), sensitivity (MDES), and Dolan-More meta-benchmarking
-  statistical evaluation of stochastic optimization algorithms and machine learning models.
+  equivalence (TOST), sensitivity (MDES), multi-objective Pareto/EAF, and
+  Dolan-More meta-benchmarking statistical evaluation of stochastic optimization
+  algorithms and machine learning models.
 authors:
   - family-names: Carreira
     given-names: Emilio R.
+    affiliation: "University of Málaga"
   - family-names: Nebro
     given-names: Antonio J.
+    affiliation: "University of Málaga"
 repository-code: "https://github.com/saes-suite/saes"
+repository-artifact: "https://pypi.org/project/SAES/"
 url: "https://saes-suite.github.io/saes/"
 license: GPL-3.0-or-later
 keywords:
@@ -24,4 +30,5 @@ keywords:
   - critical-distance
   - performance-profiles
   - equivalence-testing
+  - pareto-fronts
   - reproducibility
