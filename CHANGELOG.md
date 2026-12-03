@@ -22,6 +22,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Updated `README.md`, Quickstart, Tutorials, User Guides, and API Reference to load bundled datasets via `saes.datasets` so all code snippets execute out of the box after `pip install saes`.
 - Removed stale MCP server references from `docs/rest-api.md`.
 - Completed `CITATION.cff` with version, release date, author affiliations, and PyPI artifact URL, wired `scripts/release_stamp.js` to bump `CITATION.cff` automatically on release, and updated PyPI development status classifier in `pyproject.toml` to `5 - Production/Stable`.
+- Added Zenodo Version DOI (`10.5281/zenodo.24781015`), Concept DOI (`10.5281/zenodo.15683419`), and author ORCIDs to `CITATION.cff` (synced to `2.2.0`), added the Zenodo DOI badge to `README.md`, and updated the BibTeX citation block in `docs/index.md`.
 
 ### Fixed
 

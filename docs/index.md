@@ -151,14 +151,16 @@ repro = saes.reproducibility(dataset, metric="HV", filename="swarmintelligence.c
 
 ## How to Cite SAES
 
-If you use **SAES (`saes`)** in a scientific paper or empirical benchmark, please cite the software using the bundled [`CITATION.cff`](https://github.com/saes-suite/saes/blob/main/CITATION.cff) metadata or the following BibTeX entry:
+If you use **SAES (`saes`)** in a scientific paper or empirical benchmark, please cite the software using the bundled [`CITATION.cff`](https://github.com/saes-suite/saes/blob/main/CITATION.cff) metadata, the Zenodo archive ([DOI: 10.5281/zenodo.15683419](https://doi.org/10.5281/zenodo.15683419)), or the following BibTeX entry:
 
 ```bibtex
 @software{carreira_saes_2026,
-  author  = {Carreira, Emilio R. and Nebro, Antonio J.},
-  title   = {{SAES}: Stochastic Algorithm Evaluation Suite},
-  version = {{{ saes_version }}},
-  url     = {https://saes-suite.github.io/saes/},
-  license = {GPL-3.0-or-later}
+  author    = {Carreira, Emilio R. and Nebro, Antonio J.},
+  title     = {{SAES}: Stochastic Algorithm Evaluation Suite},
+  version   = {{{ saes_version }}},
+  publisher = {Zenodo},
+  doi       = {10.5281/zenodo.15683419},
+  url       = {https://doi.org/10.5281/zenodo.15683419},
+  license   = {GPL-3.0-or-later}
 }
 ```

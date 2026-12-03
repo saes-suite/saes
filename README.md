@@ -10,6 +10,7 @@
   <a href="https://pypi.org/project/saes/"><img src="https://img.shields.io/pypi/pyversions/saes" alt="Python versions" /></a>
   <a href="https://github.com/saes-suite/saes/blob/main/LICENSE"><img src="https://img.shields.io/badge/license-GPLv3-blue.svg" alt="License: GPLv3" /></a>
   <a href="https://saes-suite.github.io/saes/"><img src="https://img.shields.io/badge/docs-GitHub%20Pages-teal.svg" alt="Documentation" /></a>
+  <a href="https://doi.org/10.5281/zenodo.15683419"><img src="https://zenodo.org/badge/DOI/10.5281/zenodo.15683419.svg" alt="DOI" /></a>
 </p>
 
 <p align="center">

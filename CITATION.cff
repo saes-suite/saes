@@ -2,8 +2,16 @@ cff-version: 1.2.0
 message: "If you use SAES in scientific publications or empirical algorithm benchmarks, please cite it as below."
 type: software
 title: "SAES: Stochastic Algorithm Evaluation Suite"
-version: "2.1.1"
-date-released: "2026-11-27"
+version: "2.2.0"
+date-released: "2026-12-03"
+doi: 10.5281/zenodo.24781015
+identifiers:
+  - type: doi
+    value: 10.5281/zenodo.24781015
+    description: Version-specific Zenodo archive for SAES v2.2.0 (bundled in SAES Suite v1.2.0)
+  - type: doi
+    value: 10.5281/zenodo.15683419
+    description: Concept DOI representing all versions of SAES on Zenodo
 abstract: >-
   Open-source scientific Python library for rigorous frequentist, exact Bayesian,
   equivalence (TOST), sensitivity (MDES), multi-objective Pareto/EAF, and
@@ -13,9 +21,11 @@ authors:
   - family-names: Carreira
     given-names: Emilio R.
     affiliation: "University of Málaga"
+    orcid: "https://orcid.org/0009-0007-5851-533X"
   - family-names: Nebro
     given-names: Antonio J.
     affiliation: "University of Málaga"
+    orcid: "https://orcid.org/0000-0001-5580-0484"
 repository-code: "https://github.com/saes-suite/saes"
 repository-artifact: "https://pypi.org/project/SAES/"
 url: "https://saes-suite.github.io/saes/"
