@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Packaged 2 curated, real multi-objective Pareto front collections inside `saes.plugins.pareto.data` — `zdt_biobjective_fronts.csv` (2D `ZDT1`/`ZDT3`, 3 canonical MOEAs × 15 runs + exact 200-point analytical reference fronts) and `dtlz_triobjective_fronts.csv` (3D `DTLZ2`/`DTLZ7`, 3 canonical MOEAs × 12 runs + exact analytical 3D reference fronts) — generated via the deterministic offline provenance script `scripts/benchmarks/generate_pareto_benchmarks.py`.
+- Exposed bundled Pareto collection discovery and loading APIs in `saes.plugins.pareto` (`list_bundled_collections`, `describe_bundled_collections`, `bundled_collection_path`, `load_bundled_collection`, `load_zdt_fronts`, `load_dtlz_fronts`) and typed FastAPI endpoints `GET /api/v1/plugins/pareto/bundled` and `POST /api/v1/plugins/pareto/collections/bundled`.
+
+### Changed
+
+- Updated `CITATION.cff` to point to the permanent Zenodo Concept DOI (`10.5281/zenodo.15683419`) so automated releases never retain a stale version-specific DOI.
+- Updated MkDocs documentation (`docs/user-guide/pareto-plugin.md`, `docs/extensibility.md`, `docs/api-reference.md`, `docs/getting-started/quickstart.md`) to document the bundled 2D ZDT and 3D DTLZ Pareto front collections and REST endpoints.
+
 ## [Released]
 
 ## [2.2.0] — 2026-12-02 (@rorro6787)

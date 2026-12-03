@@ -28,6 +28,8 @@ SAES validates every benchmark dataset against a strict six-column tidy schema:
     - `saes.datasets.load_optimization_scores()` (`continuous_optimization_scores.csv`) — 3 optimizers × 3 functions maximizing percentage-scale `Score` (90 rows).
     - `saes.datasets.load_optimization_low_scale()` (`continuous_optimization_low_scale.csv`) — 3 optimizers × 3 functions maximizing small-scale `Score` (90 rows).
 
+    The built-in Pareto & EAF plugin (`from saes.plugins import pareto`) additionally ships two curated real evolutionary front collections with exact analytical reference fronts: `pareto.load_zdt_fronts()` (2D `ZDT1`/`ZDT3`, 3 MOEAs × 15 runs) and `pareto.load_dtlz_fronts()` (3D `DTLZ2`/`DTLZ7`, 3 MOEAs × 12 runs).
+
 ## 2. End-to-End Python Workflow
 
 ```python

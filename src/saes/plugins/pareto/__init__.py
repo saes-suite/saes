@@ -5,6 +5,16 @@ from __future__ import annotations
 from typing import Any
 
 from saes._version import __version__ as __version__
+from saes.plugins.pareto import datasets as datasets
+from saes.plugins.pareto.datasets import (
+    BUNDLED_COLLECTIONS,
+    bundled_collection_path,
+    describe_bundled_collections,
+    list_bundled_collections,
+    load_bundled_collection,
+    load_dtlz_fronts,
+    load_zdt_fronts,
+)
 from saes.plugins.pareto.dominance import (
     compute_accumulated_front,
     compute_coverage_and_representatives,
@@ -92,6 +102,14 @@ __all__ = [
     "load_directory",
     "load_zip",
     "create_demo_collection",
+    "datasets",
+    "BUNDLED_COLLECTIONS",
+    "list_bundled_collections",
+    "describe_bundled_collections",
+    "bundled_collection_path",
+    "load_bundled_collection",
+    "load_zdt_fronts",
+    "load_dtlz_fronts",
     "filter_nondominated_array",
     "filter_nondominated_front",
     "compute_set_coverage",

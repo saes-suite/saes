@@ -11,6 +11,8 @@ from typing import Any
 from fastapi import APIRouter, File, Form, HTTPException, Response, UploadFile
 from pydantic import BaseModel, Field
 
+from saes.domain.exceptions import InputError
+from saes.plugins.pareto.datasets import describe_bundled_collections, load_bundled_collection
 from saes.plugins.pareto.dominance import compute_coverage_and_representatives
 from saes.plugins.pareto.eaf import compute_attainment, compute_eaf_difference
 from saes.plugins.pareto.io import (
@@ -63,6 +65,17 @@ def _load_stored_collection(name: str) -> FrontCollection:
     if not target.is_file():
         raise HTTPException(status_code=404, detail=f"Pareto collection '{name}' not found.")
     return FrontCollection.model_validate_json(target.read_text(encoding="utf-8"))
+
+
+class BundledCollectionInfo(BaseModel):
+    name: str
+    filename: str
+    title: str
+    description: str
+    n_objectives: int
+    instances: list[str]
+    algorithms: list[str]
+    n_runs: int
 
 
 class CollectionListItem(BaseModel):
@@ -157,6 +170,11 @@ def build_router() -> APIRouter:
     """Create the FastAPI router mounted automatically by SAES under /api/v1/plugins/pareto."""
     router = APIRouter()
 
+    @router.get("/bundled", response_model=list[BundledCollectionInfo])
+    def list_bundled() -> list[BundledCollectionInfo]:
+        """List curated multi-objective Pareto front collections packaged inside ``saes.plugins.pareto``."""
+        return [BundledCollectionInfo(**item) for item in describe_bundled_collections()]
+
     @router.get("/collections", response_model=list[CollectionListItem])
     def list_collections() -> list[CollectionListItem]:
         cdir = _get_collections_dir()
@@ -178,6 +196,20 @@ def build_router() -> APIRouter:
             except Exception:
                 continue
         return items
+
+    @router.post("/collections/bundled", response_model=FrontCollectionSummary)
+    def create_from_bundled(
+        bundled_name: str,
+        name: str | None = None,
+    ) -> FrontCollectionSummary:
+        """Load one of the curated bundled Pareto front datasets into workspace storage."""
+        try:
+            coll = load_bundled_collection(bundled_name, collection_name=_safe_name(name) if name else None)
+        except InputError as exc:
+            raise HTTPException(status_code=404, detail=str(exc)) from exc
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+        return _save_collection(coll)
 
     @router.post("/collections/demo", response_model=FrontCollectionSummary)
     def create_demo(

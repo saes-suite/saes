@@ -156,7 +156,7 @@ When running the optional REST server (`saes-api`), `GET /api/v1/plugins` advert
 
 To dogfood the `SAESPlugin` protocol in a real scientific domain without coupling `saes.stats` or `Dataset` to multi-objective optimization, SAES ships **`saes.plugins.pareto`** registered via the exact same `[project.entry-points."saes.plugins"]` mechanism available to third-party packages:
 
-- Loads multi-run Pareto fronts and reference fronts (tidy CSV, jMetal/PlatEMO `FUN.*.tsv` directories, `.pf` files, ZIP bundles).
+- Ships two curated, real evolutionary Pareto front collections paired with exact analytical reference fronts (`pareto.load_zdt_fronts()` for 2D `ZDT1`/`ZDT3` and `pareto.load_dtlz_fronts()` for 3D `DTLZ2`/`DTLZ7`), alongside custom loaders (tidy CSV, jMetal/PlatEMO `FUN.*.tsv` directories, `.pf` files, ZIP bundles).
 - Computes exact 2D **Empirical Attainment Functions (EAF)**, median/IQR attainment surfaces, spatial $\Delta\text{EAF}$ difference surfaces, KS-EAF permutation hypothesis tests, and set coverage $C(A, B)$.
 - Exports publication figures (PDF/SVG/PNG) and interactive Plotly charts (`attainment`, `runs`, `representative`, `eaf-diff`, `small-multiples`, `3d`, `pcp`).
 - Bridges back to `saes` core via `fronts.to_indicators_dataset(indicators=["HV", "IGD+", "EPS"]) -> saes.Dataset`.
@@ -165,10 +165,11 @@ To dogfood the `SAESPlugin` protocol in a real scientific domain without couplin
 import saes
 from saes.plugins import pareto
 
-fronts = pareto.create_demo_collection(n_runs=12, seed=42)
-diff = pareto.eaf_difference(fronts, instance="ZDT1", algo_a="NSGA-II", algo_b="MOEA/D")
+zdt = pareto.load_zdt_fronts()
+dtlz = pareto.load_dtlz_fronts()
+diff = pareto.eaf_difference(zdt, instance="ZDT1", algo_a="NSGA-II", algo_b="MOEA/D")
 print(diff.summary())
 
-dataset = fronts.to_indicators_dataset(indicators=["HV", "IGD+", "EPS"])
+dataset = zdt.to_indicators_dataset(indicators=["HV", "IGD+", "EPS"])
 print(saes.statistics.friedman_nemenyi(dataset, metric="IGD+").summary())
 ```

@@ -92,6 +92,14 @@ Unlike core SAES scalar benchmarks (6 fixed columns: `algorithm, instance, metri
     )
     ```
 
+!!! tip "Bundled Real Evolutionary Front Collections"
+    `saes.plugins.pareto` ships two curated, real multi-objective Pareto front collections packaged directly inside `saes.plugins.pareto.data` (generated from controlled runs of `MOEA/D`, `NSGA-II`, and `SPEA2` using identical SBX and polynomial mutation operators, paired with exact analytical reference fronts):
+
+    - `pareto.load_zdt_fronts()` (`zdt_biobjective_fronts.csv`) — **2D** `ZDT1` (convex, $D=30$) and `ZDT3` (5-segment disconnected, $D=30$) × 3 MOEAs × 15 independent runs + exact 200-point analytical reference fronts.
+    - `pareto.load_dtlz_fronts()` (`dtlz_triobjective_fronts.csv`) — **3D** `DTLZ2` (spherical concave, $D=12$) and `DTLZ7` (4-region disconnected, $D=22$) × 3 MOEAs × 12 independent runs + exact analytical 3D reference fronts.
+
+    Inspect or load any bundled collection programmatically with `pareto.list_bundled_collections()`, `pareto.describe_bundled_collections()`, `pareto.bundled_collection_path(name)`, and `pareto.load_bundled_collection(name)`.
+
 !!! tip "Non-dominated filtering & mixed objective directions"
     Full populations (including dominated points) are accepted safely — `filter_nondominated()` removes dominated and duplicate solutions using an exact $O(N \log N)$ sweep in 2D and exact vectorized checks for $m \ge 3$. Maximization objectives are supported via `minimize=(False, True, ...)`.
 
@@ -147,8 +155,9 @@ from saes.plugins import pareto
 # 1. Verify automatic PEP entry-point discovery
 assert saes.plugins.is_installed("pareto")
 
-# 2. Load the built-in multi-objective benchmark demo (ZDT1, ZDT2, ZDT3, 3D DTLZ2)
-fronts = pareto.create_demo_collection(n_runs=12, seed=42)
+# 2. Load the bundled real 2D ZDT1/ZDT3 evolutionary fronts (or 3D DTLZ2/DTLZ7 via load_dtlz_fronts())
+fronts = pareto.load_zdt_fronts()
+fronts_3d = pareto.load_dtlz_fronts()
 
 # 3. Exact 2D Attainment Surfaces (25%, 50% median, 75%)
 att = pareto.attainment(fronts, instance="ZDT1", levels=(0.25, 0.50, 0.75))
@@ -217,9 +226,11 @@ All 7 visualization modes share SAES's `PAPER_FORMAT_PRESETS` (`single-col`, `go
 When running `saes-api` (`:8060`), `saes.plugins.pareto` is auto-mounted at **`/api/v1/plugins/pareto`**:
 
 - `GET /api/v1/plugins` — Advertises active plugins (triggers the **Benchmarks | Pareto & EAF** mode switcher in `saes-ui`).
+- `GET /api/v1/plugins/pareto/bundled` — Lists curated bundled 2D/3D Pareto front collections (`zdt_biobjective_fronts`, `dtlz_triobjective_fronts`).
+- `POST /api/v1/plugins/pareto/collections/bundled` — Loads a curated bundled Pareto collection into workspace storage.
 - `POST /api/v1/plugins/pareto/collections/create-multi` — Guided multi-file uploader (multiple `FUN.*` run files per algorithm + optional `.pf` reference front).
 - `POST /api/v1/plugins/pareto/collections/upload` — Tidy CSV or jMetal/PlatEMO ZIP upload.
-- `POST /api/v1/plugins/pareto/collections/demo` — Generates the bundled ZDT1–3 & DTLZ2 demo suite.
+- `POST /api/v1/plugins/pareto/collections/demo` — Generates the synthetic ZDT1–3 & DTLZ2 demo suite.
 - `POST /api/v1/plugins/pareto/collections/{name}/plot` & `/export-plot` — Interactive Plotly JSON and 300-DPI PNG / vector SVG / PDF exports.
 - `POST /api/v1/plugins/pareto/collections/{name}/attainment`, `/eaf-diff`, `/coverage` — Typed JSON statistical endpoints.
 - `POST /api/v1/plugins/pareto/collections/{name}/to-dataset` — Persists computed quality indicators directly into SAES dataset storage for immediate analysis in Core SAES.
