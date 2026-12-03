@@ -77,6 +77,7 @@ Every capability in the SAES ecosystem is exposed first as a strongly typed Pyth
 - `saes.plugins.list_installed() -> list[PluginManifest]` — List active SAES domain plugins.
 - `saes.plugins.get(plugin_id) -> SAESPlugin` / `saes.plugins.get_namespace(plugin_id) -> Any` — Access a plugin instance or its Python API namespace.
 - `saes.plugins.register(plugin)` / `saes.plugins.unregister(plugin_id)` — Programmatic runtime registration.
+- **Built-in Pareto & EAF Plugin (`from saes.plugins import pareto`)**: `list_bundled_collections()`, `describe_bundled_collections()`, `bundled_collection_path(name)`, `load_bundled_collection(name)`, `load_zdt_fronts()`, `load_dtlz_fronts()`, `load_csv(...)`, `load_directory(...)`, `load_zip(...)`, `attainment(...)`, `eaf_difference(...)`, `coverage(...)`, `plot_fronts(...)`, `export_front_plot(...)`, and `FrontCollection.to_indicators_dataset() -> saes.Dataset`.
 
 ---
 

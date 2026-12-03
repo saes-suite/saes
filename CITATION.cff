@@ -4,14 +4,11 @@ type: software
 title: "SAES: Stochastic Algorithm Evaluation Suite"
 version: "2.2.0"
 date-released: "2026-12-03"
-doi: 10.5281/zenodo.24781015
+doi: 10.5281/zenodo.15683419
 identifiers:
   - type: doi
-    value: 10.5281/zenodo.24781015
-    description: Version-specific Zenodo archive for SAES v2.2.0 (bundled in SAES Suite v1.2.0)
-  - type: doi
     value: 10.5281/zenodo.15683419
-    description: Concept DOI representing all versions of SAES on Zenodo
+    description: Concept DOI representing all versions of SAES on Zenodo (resolves automatically to the latest release)
 abstract: >-
   Open-source scientific Python library for rigorous frequentist, exact Bayesian,
   equivalence (TOST), sensitivity (MDES), multi-objective Pareto/EAF, and

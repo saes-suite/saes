@@ -16,13 +16,23 @@ This directory archives the deterministic **data-generation provenance scripts**
 | `ml_classification_cv.csv` | 480 | Lightweight 4-classifier (`KNN`, `MLP`, `RandomForest`, `SVM`) × 3 Iris variants × 2 metrics (`accuracy`, `loss`) × 20 CV folds quickstart fixture. |
 | `continuous_optimization_fitness.csv`, `continuous_optimization_scores.csv`, `continuous_optimization_low_scale.csv` | 120 / 90 / 90 | Compact 3-optimizer (`DE`, `GA`, `PSO`) single-objective quickstart and unit-test fixtures across different metric scales and directions. |
 
+### Pareto Plugin Bundled Front Collections (`src/saes/plugins/pareto/data/`)
+
+| Bundled Front Collection | Rows | Provenance / Reproducibility Details |
+| :--- | :---: | :--- |
+| `zdt_biobjective_fronts.csv` | 5,301 | Generated via `generate_pareto_benchmarks.py` (pure NumPy, offline): 3 canonical MOEAs (`MOEA/D`, `NSGA-II`, `SPEA2`) with identical SBX ($\eta_c=20, p_c=0.9$) and polynomial mutation ($\eta_m=20, p_m=1/D$) under an equal budget of `7,200` evaluations (`pop=60`, `gen=120`) × 15 independent runs on 30D `ZDT1` and `ZDT3`, plus exact 200-point analytical `Reference` fronts. |
+| `dtlz_triobjective_fronts.csv` | 4,727 | Generated via `generate_pareto_benchmarks.py` (pure NumPy, offline): 3 canonical MOEAs (`MOEA/D`, `NSGA-II`, `SPEA2`) under an equal budget of `7,920` evaluations (`pop=66` Das–Dennis lattice $H=10$, `gen=120`) × 12 independent runs on 3D `DTLZ2` ($D=12$) and `DTLZ7` ($D=22$), plus exact analytical 3D `Reference` fronts. |
+
 ## Regenerating Benchmarks (Optional)
 
-Both scripts carry **PEP 723 inline dependency metadata** (`# /// script`), so [`uv`](https://docs.astral.sh/uv/) can execute them in a temporary isolated environment without adding `scikit-learn` to `saes`:
+All scripts carry **PEP 723 inline dependency metadata** (`# /// script`), so [`uv`](https://docs.astral.sh/uv/) can execute them in a temporary isolated environment without adding `scikit-learn` to `saes`:
 
 ```bash
 # Offline pure NumPy/SciPy continuous black-box benchmark (~35s)
 uv run scripts/benchmarks/generate_continuous_benchmark.py
+
+# Offline pure NumPy 2D ZDT & 3D DTLZ Pareto front collections (~45s)
+uv run scripts/benchmarks/generate_pareto_benchmarks.py
 
 # Isolated scikit-learn + OpenML multi-dataset ML CV benchmark (~6 min, requires internet for OpenML)
 uv run scripts/benchmarks/generate_ml_benchmark.py

@@ -197,3 +197,77 @@ def test_saes_discovers_pareto_plugin_and_mounts_api(
     assert msumm["algorithms"] == ["MOEA/D", "NSGA-II"]
     assert msumm["instance_details"]["ZDT1"]["has_reference_front"] is True
     assert len(msumm["instance_details"]["ZDT1"]["runs_per_algorithm"]["NSGA-II"]) == 2
+
+
+def test_pareto_bundled_collections_api_and_rest(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from saes.domain.exceptions import InputError
+    from saes.plugins import pareto
+
+    monkeypatch.setenv("SAES_DATASETS_DIR", str(tmp_path / "datasets"))
+    monkeypatch.setenv("SAES_PARETO_DIR", str(tmp_path / "pareto"))
+
+    names = pareto.list_bundled_collections()
+    assert names == ["dtlz_triobjective_fronts", "zdt_biobjective_fronts"]
+
+    records = pareto.describe_bundled_collections()
+    assert len(records) == 2
+    by_name = {rec["name"]: rec for rec in records}
+    assert by_name["zdt_biobjective_fronts"]["n_objectives"] == 2
+    assert by_name["dtlz_triobjective_fronts"]["n_objectives"] == 3
+
+    assert pareto.bundled_collection_path("zdt").is_file()
+    assert pareto.bundled_collection_path("dtlz").is_file()
+    with pytest.raises(InputError):
+        pareto.bundled_collection_path("nonexistent_collection")
+
+    zdt = pareto.load_zdt_fronts()
+    zdt_summ = zdt.summary()
+    assert zdt_summ.instances == ("ZDT1", "ZDT3")
+    assert zdt_summ.algorithms == ("MOEA/D", "NSGA-II", "SPEA2")
+    assert set(zdt_summ.reference_instances) == {"ZDT1", "ZDT3"}
+    assert len(zdt_summ.instance_details["ZDT1"].runs_per_algorithm["NSGA-II"]) == 15
+    eaf_res = pareto.eaf_difference(zdt, "ZDT1", "NSGA-II", "MOEA/D", n_permutations=40, seed=42)
+    assert 0.0 < eaf_res.p_value <= 1.0
+    zdt_ds = zdt.to_indicators_dataset(indicators=["HV", "IGD+", "EPS"])
+    assert saes.validate(zdt_ds).is_valid
+
+    dtlz = pareto.load_dtlz_fronts()
+    dtlz_summ = dtlz.summary()
+    assert dtlz_summ.instances == ("DTLZ2", "DTLZ7")
+    assert dtlz_summ.algorithms == ("MOEA/D", "NSGA-II", "SPEA2")
+    assert dtlz_summ.instance_details["DTLZ2"].n_objectives == 3
+    assert set(dtlz_summ.reference_instances) == {"DTLZ2", "DTLZ7"}
+    fig_3d = pareto.plot_fronts(dtlz, instance="DTLZ2", mode="3d", interactive=False)
+    assert fig_3d is not None
+    fig_pcp = pareto.plot_fronts(dtlz, instance="DTLZ7", mode="pcp", interactive=False)
+    assert fig_pcp is not None
+    dtlz_ds = dtlz.to_indicators_dataset(indicators=["HV", "IGD+", "Spacing"])
+    assert saes.validate(dtlz_ds).is_valid
+
+    # REST API parity: list & load bundled collections
+    PluginRegistry.reset()
+    app = create_app()
+    client = TestClient(app)
+
+    bundled_list = client.get("/api/v1/plugins/pareto/bundled")
+    assert bundled_list.status_code == 200
+    b_items = bundled_list.json()
+    assert {item["name"] for item in b_items} == {"zdt_biobjective_fronts", "dtlz_triobjective_fronts"}
+
+    load_res = client.post(
+        "/api/v1/plugins/pareto/collections/bundled",
+        params={"bundled_name": "zdt_biobjective_fronts", "name": "zdt_loaded"},
+    )
+    assert load_res.status_code == 200
+    lsumm = load_res.json()
+    assert lsumm["name"] == "zdt_loaded"
+    assert lsumm["instances"] == ["ZDT1", "ZDT3"]
+
+    bad_res = client.post(
+        "/api/v1/plugins/pareto/collections/bundled",
+        params={"bundled_name": "does_not_exist"},
+    )
+    assert bad_res.status_code == 404
