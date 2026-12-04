@@ -38,3 +38,19 @@ curl "http://127.0.0.1:8060/api/v1/datasets/metaheuristics_benchmark.csv/posthoc
 # Compute Bayesian Correlated t-test for 10-fold CV (rho = 1/9)
 curl "http://127.0.0.1:8060/api/v1/datasets/ml_classification_cv.csv/bayesian/correlated-ttest?metric=accuracy&algo_a=RandomForest&algo_b=SVM&rope=0.01&rho=0.111111"
 ```
+
+## Public Multi-User Web Production Mode (Opt-In)
+
+By default, `saes-api` runs in single-user mode directly over `SAES_DATASETS_DIR` (ideal for local development, Tauri Desktop, and standard Docker). To host SAES publicly for multiple anonymous users, enable partitioned workspaces via environment variables:
+
+| Variable | Default | Purpose |
+|---|---|---|
+| `SAES_MULTIUSER_MODE` | `false` | Enables anonymous HMAC-signed `HttpOnly` UUIDv4 session cookies (`saes_session`) and per-session isolation under `<SAES_DATASETS_DIR>/sessions/<uuid4>/` |
+| `SAES_SESSION_SECRET` | *(required in multi-user)* | Shared HMAC-SHA256 signing secret (shared with `saes-ai`) |
+| `SAES_COOKIE_SECURE` | `false` | Set `true` behind HTTPS |
+| `SAES_MAX_UPLOAD_MB` | `20` *(multi-user)* | Streaming upload & payload cap (`413` on overflow) |
+| `SAES_MAX_DATASETS_PER_SESSION` | `20` *(multi-user)* | Maximum user datasets stored per session (built-in benchmarks are exposed as shared read-only datasets) |
+| `SAES_SESSION_TTL_HOURS` | `24` | Inactivity TTL before background session cleanup |
+| `SAES_RATE_LIMIT_RPM` | `0` *(disabled)* | Optional per-IP requests/minute limit (`429` with `Retry-After`) |
+
+For ready-to-run single-origin Nginx Docker Compose (`docker-compose.web.yml`) and Google Cloud Run manifests (`deploy/cloudrun/`), see the [`saes-bundle`](https://github.com/saes-suite/saes-bundle) umbrella repository.

@@ -1,0 +1,22 @@
+FROM python:3.12-slim
+
+COPY --from=ghcr.io/astral-sh/uv:latest /uv /uvx /bin/
+
+WORKDIR /app
+
+ENV UV_COMPILE_BYTECODE=1 \
+    UV_LINK_MODE=copy \
+    PYTHONUNBUFFERED=1 \
+    MPLBACKEND=Agg
+
+COPY pyproject.toml uv.lock README.md ./
+RUN uv sync --frozen --no-dev --no-install-project --extra all
+
+COPY src ./src
+RUN uv sync --frozen --no-dev --no-editable --extra all
+
+ENV PATH="/app/.venv/bin:$PATH"
+
+EXPOSE 8060
+
+CMD ["uvicorn", "saes.server.app:app", "--host", "0.0.0.0", "--port", "8060"]
