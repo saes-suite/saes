@@ -7,11 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [Released]
+
+## [2.4.1] — 2026-12-04 (@rorro6787)
+
 ### Changed
 
 - Enabled read-only built-in benchmark datasets (`expose_builtins=True`) by default across all deployment modes (local dev, Tauri Desktop, Docker Compose, and multi-user web), while still allowing `SAES_EXPOSE_BUILTINS=false` override.
-
-## [Released]
 
 ## [2.4.0] — 2026-12-04 (@rorro6787)
 
