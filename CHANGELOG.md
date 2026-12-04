@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [Released]
+
+## [2.4.0] — 2026-12-04 (@rorro6787)
+
 ### Added
 
 - Added unified workspace storage (`saes.server.storage.DatasetWorkspace`), environment-driven server config (`saes.server.config`), and opt-in anonymous multi-user session isolation (`saes.server.sessions`: HMAC-SHA256 signed UUIDv4 `HttpOnly; SameSite=Lax` cookie, shared read-only built-in benchmarks, configurable upload size limit `SAES_MAX_UPLOAD_MB`, per-session dataset quota `SAES_MAX_DATASETS_PER_SESSION`, background TTL session cleanup `SAES_SESSION_TTL_HOURS`, and optional per-IP rate limiting `SAES_RATE_LIMIT_RPM`) while keeping single-user local/Desktop/Docker defaults unchanged.
@@ -16,8 +20,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - Hardened dataset and Pareto routes universally against path traversal (`is_relative_to` + strict filename checks), bounded streaming upload reads, sanitized `Content-Disposition` headers, and switched dataset GET responses to `Cache-Control: private, no-store`.
-
-## [Released]
 
 ## [2.3.0] — 2026-12-03 (@rorro6787)
 
