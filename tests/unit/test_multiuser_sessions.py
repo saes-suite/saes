@@ -41,10 +41,11 @@ def _enable_multiuser(monkeypatch: pytest.MonkeyPatch, tmp_path: Path, **extra: 
         monkeypatch.setenv(k, v)
 
 
-def test_default_single_user_mode_unchanged(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+def test_default_single_user_mode_exposes_builtins(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     monkeypatch.setenv("SAES_DATASETS_DIR", str(tmp_path))
     monkeypatch.delenv("SAES_MULTIUSER_MODE", raising=False)
     monkeypatch.delenv("SAES_SESSION_SECRET", raising=False)
+    monkeypatch.delenv("SAES_EXPOSE_BUILTINS", raising=False)
 
     with TestClient(create_app()) as client:
         health = client.get("/health")
@@ -52,6 +53,14 @@ def test_default_single_user_mode_unchanged(monkeypatch: pytest.MonkeyPatch, tmp
         assert health.json()["multiuser_mode"] is False
         assert "set-cookie" not in health.headers
 
+        listing = client.get("/api/v1/datasets")
+        assert listing.status_code == 200
+        items = listing.json()
+        assert len(items) > 0
+        assert all(item["source"] == "builtin" and item["readonly"] is True for item in items)
+
+    monkeypatch.setenv("SAES_EXPOSE_BUILTINS", "false")
+    with TestClient(create_app()) as client:
         listing = client.get("/api/v1/datasets")
         assert listing.status_code == 200
         assert listing.json() == []

@@ -78,7 +78,7 @@ class ServerConfig:
     cleanup_interval_minutes: float = 30.0
     max_upload_mb: float | None = None
     max_datasets_per_session: int | None = None
-    expose_builtins: bool = False
+    expose_builtins: bool = True
     cors_origins: tuple[str, ...] = ("*",)
     rate_limit_rpm: int = 0
     trust_proxy_headers: bool = False
@@ -115,7 +115,7 @@ def get_server_config() -> ServerConfig:
 
     max_upload_mb = _parse_optional_positive_float(os.getenv("SAES_MAX_UPLOAD_MB"), default_max_upload_mb)
     max_datasets = _parse_optional_positive_int(os.getenv("SAES_MAX_DATASETS_PER_SESSION"), default_max_datasets)
-    expose_builtins = _parse_bool(os.getenv("SAES_EXPOSE_BUILTINS"), default=multiuser)
+    expose_builtins = _parse_bool(os.getenv("SAES_EXPOSE_BUILTINS"), default=True)
 
     raw_rpm = _parse_optional_positive_int(os.getenv("SAES_RATE_LIMIT_RPM"), default=None)
     rate_limit_rpm = raw_rpm or 0
