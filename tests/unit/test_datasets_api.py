@@ -63,6 +63,7 @@ SPEA2,ZDT3,HV,3,0.6905,True
 def setup_teardown_datasets(monkeypatch: pytest.MonkeyPatch, tmp_path: Path):
     """Isolate datasets storage to temporary directory for unit testing."""
     monkeypatch.setenv("SAES_DATASETS_DIR", str(tmp_path))
+    monkeypatch.setenv("SAES_EXPOSE_BUILTINS", "false")
     yield
 
 
