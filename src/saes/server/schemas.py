@@ -1,6 +1,6 @@
 """Pydantic request and response schemas for SAES REST API."""
 
-from typing import Any
+from typing import Any, Literal
 
 from pydantic import BaseModel, Field
 
@@ -33,6 +33,9 @@ class HealthResponse(BaseModel):
     status: str = "ok"
     version: str = Field(default_factory=lambda: __version__)
     service: str = "saes-api"
+    multiuser_mode: bool = False
+    max_upload_mb: float | None = None
+    max_datasets_per_session: int | None = None
 
 
 class ValidationResponse(BaseModel):
@@ -81,6 +84,8 @@ class DatasetItemSchema(BaseModel):
     size_bytes: int
     row_count: int | None = None
     modified_at: float | None = None
+    readonly: bool = False
+    source: Literal["user", "builtin"] = "user"
 
 
 class DatasetDetailSchema(BaseModel):
@@ -92,6 +97,8 @@ class DatasetDetailSchema(BaseModel):
     size_bytes: int
     row_count: int
     content: str
+    readonly: bool = False
+    source: Literal["user", "builtin"] = "user"
 
 
 class DatasetUpdateSchema(BaseModel):

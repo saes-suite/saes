@@ -1,6 +1,7 @@
 """Analysis and validation REST endpoints."""
 
 import io
+import re
 from typing import Annotated
 
 from fastapi import APIRouter, File, Form, HTTPException, Response, UploadFile
@@ -27,16 +28,23 @@ from saes.server.schemas import (
     TOSTResponse,
     ValidationResponse,
 )
+from saes.server.storage import read_upload_bytes
 from saes.stats.explorer import export_exploration_table
 from saes.stats.tables import export_statistical_table
 
 router = APIRouter(prefix="/api/v1", tags=["Analysis"])
 
+_SAFE_HEADER_RE = re.compile(r"[^a-zA-Z0-9._-]+")
+
+
+def _safe_download_name(name: str) -> str:
+    return _SAFE_HEADER_RE.sub("_", name).strip("._") or "saes_export"
+
 
 @router.post("/validate", response_model=ValidationResponse)
 async def validate_csv(file: Annotated[UploadFile, File(...)]) -> ValidationResponse:
     """Validate uploaded CSV benchmark dataset."""
-    content = await file.read()
+    content = await read_upload_bytes(file)
     try:
         dataset = saes.load(io.BytesIO(content))
         report = saes.validate(dataset)
@@ -57,7 +65,7 @@ async def analyze_csv(
     paired: Annotated[bool, Form()] = False,
 ) -> AnalysisResponse:
     """Execute full automated statistical analysis on uploaded CSV dataset."""
-    content = await file.read()
+    content = await read_upload_bytes(file)
     try:
         dataset = saes.load(io.BytesIO(content))
         results = build_cell_analysis_schemas(dataset, alpha=alpha, paired=paired)
@@ -81,7 +89,7 @@ async def ranking_csv(
     bayesian_method: Annotated[str, Form()] = "signed-rank",
 ) -> RankingAnalysisResponse:
     """Compute Friedman, Aligned-Ranks, Quade, RM-ANOVA, Bayesian Simplex ROPE, and Plackett-Luce rankings."""
-    content = await file.read()
+    content = await read_upload_bytes(file)
     try:
         dataset = saes.load(io.BytesIO(content))
         return run_ranking_bundle(
@@ -128,7 +136,7 @@ async def generate_table_csv(
     paired: Annotated[bool, Form()] = False,
 ) -> StatisticalTableResponse:
     """Generate a statistical benchmark table (ANOVA, Friedman, Wilcoxon, Pairwise Matrix) from uploaded CSV."""
-    content = await file.read()
+    content = await read_upload_bytes(file)
     try:
         dataset = saes.load(io.BytesIO(content))
         return saes.generate_table(
@@ -182,7 +190,7 @@ async def export_table_csv(
     pdf_grid_style: Annotated[str, Form()] = "full",
 ) -> Response:
     """Generate and export a statistical benchmark table in PDF, Word (DOCX), LaTeX, CSV, Markdown, or HTML."""
-    content = await file.read()
+    content = await read_upload_bytes(file)
     try:
         dataset = saes.load(io.BytesIO(content))
         table_res = saes.generate_table(
@@ -217,7 +225,7 @@ async def export_table_csv(
             pdf_show_zebra=pdf_show_zebra,
             pdf_grid_style=pdf_grid_style,
         )
-        out_name = f"saes_table_{table_res.metric}_{table_res.table_type}.{ext}"
+        out_name = _safe_download_name(f"saes_table_{table_res.metric}_{table_res.table_type}.{ext}")
         return Response(
             content=file_bytes,
             media_type=media_type,
@@ -236,7 +244,7 @@ async def explore_csv(
     alpha: Annotated[float, Form()] = 0.05,
 ) -> DataExplorationResponse:
     """Explore dataset observations, reveal multi-metric pivots, check normality, and get test recommendations."""
-    content = await file.read()
+    content = await read_upload_bytes(file)
     try:
         dataset = saes.load(io.BytesIO(content))
         return saes.explore(
@@ -263,7 +271,7 @@ async def export_explore_csv(
     alpha: Annotated[float, Form()] = 0.05,
 ) -> Response:
     """Export an Observations & Data exploration view in PDF, Word (DOCX), LaTeX, CSV, Markdown, or HTML."""
-    content = await file.read()
+    content = await read_upload_bytes(file)
     try:
         dataset = saes.load(io.BytesIO(content))
         exp_res = saes.explore(
@@ -280,7 +288,7 @@ async def export_explore_csv(
             stat_format=stat_format,
             normality_filter=normality_filter,
         )
-        out_name = f"saes_observations_{view_mode}.{ext}"
+        out_name = _safe_download_name(f"saes_observations_{view_mode}.{ext}")
         return Response(
             content=file_bytes,
             media_type=media_type,
@@ -300,7 +308,7 @@ async def compute_profiles_endpoint(
     posthoc_correction: Annotated[str, Form()] = "holm",
 ) -> PerformanceProfilesResponse:
     """Compute Dolan-Moré performance profiles and multiplicity-adjusted Win/Tie/Loss meta-ranking."""
-    content = await file.read()
+    content = await read_upload_bytes(file)
     try:
         dataset = saes.load(io.BytesIO(content))
         return saes.compute_performance_profiles(
@@ -325,7 +333,7 @@ async def compute_power_endpoint(
     paired: Annotated[bool, Form()] = False,
 ) -> PowerAnalysisResponse:
     """Compute statistical power analysis, MDES sensitivity audit, and sample size recommendations."""
-    content = await file.read()
+    content = await read_upload_bytes(file)
     try:
         dataset = saes.load(io.BytesIO(content))
         return saes.analyze_statistical_power(
@@ -351,7 +359,7 @@ async def compute_posthoc_csv(
     alpha: Annotated[float, Form()] = 0.05,
 ) -> PostHocResponse:
     """Run Tukey HSD, Games-Howell, Dunnett, Dunn, or Conover-Iman post-hoc tests on uploaded CSV."""
-    content = await file.read()
+    content = await read_upload_bytes(file)
     try:
         dataset = saes.load(io.BytesIO(content))
         return run_posthoc_for_dataset(
@@ -382,7 +390,7 @@ async def compute_tost_csv(
     equal_var: Annotated[bool, Form()] = False,
 ) -> TOSTResponse:
     """Run Two One-Sided Tests (TOST) for statistical equivalence on uploaded CSV."""
-    content = await file.read()
+    content = await read_upload_bytes(file)
     try:
         dataset = saes.load(io.BytesIO(content))
         return run_tost_for_dataset(
@@ -414,7 +422,7 @@ async def compute_bayesian_correlated_t_csv(
     rho: Annotated[float | None, Form()] = None,
 ) -> BayesianCorrelatedTResponse:
     """Run Bayesian Correlated t-test (Nadeau & Bengio 2003; Benavoli et al. 2017) on uploaded CSV."""
-    content = await file.read()
+    content = await read_upload_bytes(file)
     try:
         dataset = saes.load(io.BytesIO(content))
         return run_bayesian_correlated_t_for_dataset(
@@ -443,7 +451,7 @@ async def compute_effect_sizes_csv(
     p_adjust: Annotated[str, Form()] = "holm",
 ) -> EffectSizeForestResponse:
     """Compute pairwise standardized effect sizes with exact 95% CIs on uploaded CSV."""
-    content = await file.read()
+    content = await read_upload_bytes(file)
     try:
         dataset = saes.load(io.BytesIO(content))
         target_metric = metric if (metric and metric in dataset.metrics) else dataset.metrics[0]
@@ -469,7 +477,7 @@ async def generate_reproducibility_endpoint(
     filename: Annotated[str, Form()] = "dataset.csv",
 ) -> ReproducibilityResponse:
     """Generate reproducible standalone Python script, Jupyter notebook, and FAIR manifest."""
-    content = await file.read()
+    content = await read_upload_bytes(file)
     try:
         raw_text = content.decode("utf-8", errors="replace")
         dataset = saes.load(io.BytesIO(content))
@@ -500,7 +508,7 @@ async def export_plot_csv(
     dpi: Annotated[int, Form()] = 300,
 ) -> Response:
     """Generate and export a statistical plot or diagram in PNG, SVG, or PDF format."""
-    content = await file.read()
+    content = await read_upload_bytes(file)
     try:
         dataset = saes.load(io.BytesIO(content))
         kwargs: dict[str, object] = {
@@ -523,7 +531,7 @@ async def export_plot_csv(
             **kwargs,
         )
         safe_metric = metric or (dataset.metrics[0] if dataset.metrics else "metric")
-        out_name = f"saes_{plot_type}_{safe_metric}.{ext}"
+        out_name = _safe_download_name(f"saes_{plot_type}_{safe_metric}.{ext}")
         return Response(
             content=file_bytes,
             media_type=media_type,

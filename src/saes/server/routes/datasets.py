@@ -1,4 +1,5 @@
 import io
+import re
 from pathlib import Path
 from typing import Annotated
 
@@ -35,49 +36,46 @@ from saes.server.schemas import (
     TOSTResponse,
     ValidationResponse,
 )
-from saes.server.storage import get_datasets_dir
+from saes.server.storage import (
+    DatasetRecord,
+    get_workspace,
+    read_upload_bytes,
+)
 from saes.stats.explorer import export_exploration_table
 from saes.stats.tables import export_statistical_table
 from saes.validation.validator import DatasetValidator
 
 router = APIRouter(prefix="/api/v1/datasets", tags=["Datasets"])
 
-
-def _count_csv_rows(file_path: Path) -> int:
-    """Quickly count non-empty data rows in a CSV file, excluding header."""
-    try:
-        count = 0
-        with open(file_path, encoding="utf-8", errors="ignore") as f:
-            for line in f:
-                if line.strip():
-                    count += 1
-        return max(0, count - 1)
-    except Exception:
-        return 0
+_SAFE_HEADER_RE = re.compile(r"[^a-zA-Z0-9._-]+")
 
 
-def _build_dataset_item(file_path: Path) -> DatasetItemSchema:
-    """Build metadata item for a dataset file."""
-    stat = file_path.stat()
+def _safe_download_name(name: str) -> str:
+    return _SAFE_HEADER_RE.sub("_", name).strip("._") or "saes_export"
+
+
+def _record_to_item(rec: DatasetRecord) -> DatasetItemSchema:
     return DatasetItemSchema(
-        name=file_path.stem,
-        filename=file_path.name,
-        path=str(file_path),
-        size_bytes=stat.st_size,
-        row_count=_count_csv_rows(file_path),
-        modified_at=stat.st_mtime,
+        name=rec.name,
+        filename=rec.filename,
+        path=rec.path,
+        size_bytes=rec.size_bytes,
+        row_count=rec.row_count,
+        modified_at=rec.modified_at,
+        readonly=rec.readonly,
+        source=rec.source,
     )
+
+
+def _resolve_readable_dataset(filename: str) -> Path:
+    file_path, _readonly = get_workspace().resolve_read(filename)
+    return file_path
 
 
 @router.get("", response_model=list[DatasetItemSchema])
 def list_datasets() -> list[DatasetItemSchema]:
-    """List all saved benchmark datasets in the backend storage directory."""
-    datasets_dir = get_datasets_dir()
-    items: list[DatasetItemSchema] = []
-    for p in sorted(datasets_dir.glob("*.csv"), key=lambda x: x.stat().st_mtime, reverse=True):
-        if p.is_file():
-            items.append(_build_dataset_item(p))
-    return items
+    """List all saved benchmark datasets in the active workspace (plus read-only built-ins when enabled)."""
+    return [_record_to_item(rec) for rec in get_workspace().list_datasets()]
 
 
 @router.get("/bundled", response_model=list[BundledDatasetSchema])
@@ -89,12 +87,14 @@ def list_bundled_datasets() -> list[BundledDatasetSchema]:
 @router.post("/inspect", response_model=CSVInspectionResponse)
 def inspect_dataset_csv(payload: CSVInspectRequest) -> CSVInspectionResponse:
     """Inspect raw CSV text for schema completeness, column mapping, and row-level issues."""
+    get_workspace().check_payload_size(len(payload.content.encode("utf-8")))
     return saes.inspect_csv(payload.content)
 
 
 @router.post("/repair", response_model=CSVRepairResponse)
 def repair_dataset_csv(payload: CSVRepairRequest) -> CSVRepairResponse:
     """Apply column remapping, cell edits, and/or invalid-row cleanup to raw CSV text."""
+    get_workspace().check_payload_size(len(payload.content.encode("utf-8")))
     return saes.repair_csv(
         payload.content,
         column_mapping=payload.column_mapping,
@@ -106,12 +106,10 @@ def repair_dataset_csv(payload: CSVRepairRequest) -> CSVRepairResponse:
 
 @router.post("/upload", response_model=DatasetItemSchema)
 async def upload_dataset(file: Annotated[UploadFile, File(...)]) -> DatasetItemSchema:
-    """Upload, validate, and save a CSV dataset file into backend storage (gitignore-backed)."""
-    filename = Path(file.filename or "uploaded_benchmark.csv").name
-    if not filename.lower().endswith(".csv"):
-        filename = f"{filename}.csv"
-
-    content = await file.read()
+    """Upload, validate, and save a CSV dataset file into the active workspace."""
+    ws = get_workspace()
+    raw_filename = file.filename or "uploaded_benchmark.csv"
+    content = await read_upload_bytes(file, max_bytes=ws.max_upload_bytes)
     if not content:
         raise HTTPException(status_code=400, detail="Uploaded file is empty.")
 
@@ -131,65 +129,65 @@ async def upload_dataset(file: Annotated[UploadFile, File(...)]) -> DatasetItemS
     except Exception as e:
         raise HTTPException(status_code=400, detail=f"Failed to parse CSV dataset: {e!s}") from e
 
-    datasets_dir = get_datasets_dir()
-    target_path = datasets_dir / filename
-    target_path.write_bytes(content)
-    return _build_dataset_item(target_path)
+    target_path = ws.write_bytes(raw_filename, content)
+    return _record_to_item(ws.build_record(target_path, readonly=False, source="user"))
 
 
 @router.put("/{filename}", response_model=DatasetDetailSchema)
 def update_dataset(filename: str, payload: DatasetUpdateSchema) -> DatasetDetailSchema:
-    """Save or update CSV dataset content directly in backend storage."""
-    safe_name = Path(filename).name
-    if not safe_name.lower().endswith(".csv"):
-        safe_name = f"{safe_name}.csv"
-
-    file_path = get_datasets_dir() / safe_name
+    """Save or update CSV dataset content directly in the active workspace."""
+    ws = get_workspace()
     try:
-        file_path.write_text(payload.content, encoding="utf-8")
-        stat = file_path.stat()
+        file_path = ws.write_text(filename, payload.content)
+        rec = ws.build_record(file_path, readonly=False, source="user")
         return DatasetDetailSchema(
-            name=file_path.stem,
-            filename=file_path.name,
-            path=str(file_path),
-            size_bytes=stat.st_size,
-            row_count=_count_csv_rows(file_path),
+            name=rec.name,
+            filename=rec.filename,
+            path=rec.path,
+            size_bytes=rec.size_bytes,
+            row_count=rec.row_count,
             content=payload.content,
+            readonly=False,
+            source="user",
         )
+    except HTTPException:
+        raise
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"Error saving dataset: {e!s}") from e
 
 
 @router.get("/{filename}", response_model=DatasetDetailSchema)
 def get_dataset(filename: str) -> DatasetDetailSchema:
-    """Retrieve full content and metadata for a saved dataset."""
-    safe_name = Path(filename).name
-    file_path = get_datasets_dir() / safe_name
-    if not file_path.exists() or not file_path.is_file():
-        raise HTTPException(status_code=404, detail=f"Dataset '{safe_name}' not found.")
-
+    """Retrieve full content and metadata for a dataset in the active workspace."""
+    ws = get_workspace()
+    file_path, readonly = ws.resolve_read(filename)
     try:
         content = file_path.read_text(encoding="utf-8", errors="replace")
-        stat = file_path.stat()
-        return DatasetDetailSchema(
-            name=file_path.stem,
-            filename=file_path.name,
-            path=str(file_path),
-            size_bytes=stat.st_size,
-            row_count=_count_csv_rows(file_path),
-            content=content,
+        rec = ws.build_record(
+            file_path,
+            readonly=readonly,
+            source="builtin" if readonly else "user",
         )
+        return DatasetDetailSchema(
+            name=rec.name,
+            filename=rec.filename,
+            path=rec.path,
+            size_bytes=rec.size_bytes,
+            row_count=rec.row_count,
+            content=content,
+            readonly=rec.readonly,
+            source=rec.source,
+        )
+    except HTTPException:
+        raise
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"Error reading dataset: {e!s}") from e
 
 
 @router.post("/{filename}/validate", response_model=ValidationResponse)
 def validate_dataset_from_path(filename: str) -> ValidationResponse:
-    """Validate a saved benchmark dataset by loading directly from its server path."""
-    safe_name = Path(filename).name
-    file_path = get_datasets_dir() / safe_name
-    if not file_path.exists() or not file_path.is_file():
-        raise HTTPException(status_code=404, detail=f"Dataset '{safe_name}' not found.")
+    """Validate a saved benchmark dataset by loading directly from the active workspace."""
+    file_path = _resolve_readable_dataset(filename)
 
     try:
         dataset = saes.load(file_path)
@@ -210,11 +208,8 @@ def analyze_dataset_from_path(
     alpha: Annotated[float, Form()] = 0.05,
     paired: Annotated[bool, Form()] = False,
 ) -> AnalysisResponse:
-    """Execute statistical analysis on a saved dataset by loading directly from its server path."""
-    safe_name = Path(filename).name
-    file_path = get_datasets_dir() / safe_name
-    if not file_path.exists() or not file_path.is_file():
-        raise HTTPException(status_code=404, detail=f"Dataset '{safe_name}' not found.")
+    """Execute statistical analysis on a saved dataset by loading directly from the active workspace."""
+    file_path = _resolve_readable_dataset(filename)
 
     try:
         dataset = saes.load(file_path)
@@ -239,10 +234,7 @@ def ranking_dataset_from_path(
     bayesian_method: Annotated[str, Form()] = "signed-rank",
 ) -> RankingAnalysisResponse:
     """Compute Friedman, Aligned-Ranks, Quade, RM-ANOVA, Bayesian Simplex ROPE, and Plackett-Luce tests."""
-    safe_name = Path(filename).name
-    file_path = get_datasets_dir() / safe_name
-    if not file_path.exists() or not file_path.is_file():
-        raise HTTPException(status_code=404, detail=f"Dataset '{safe_name}' not found.")
+    file_path = _resolve_readable_dataset(filename)
 
     try:
         dataset = saes.load(file_path)
@@ -288,15 +280,12 @@ def get_dataset_table(
     precision: Annotated[int, Query()] = 4,
     paired: Annotated[bool, Query()] = False,
 ) -> StatisticalTableResponse:
-    """Generate a statistical benchmark table via HTTP GET (cacheable by standard HTTP clients)."""
-    safe_name = Path(filename).name
-    file_path = get_datasets_dir() / safe_name
-    if not file_path.exists() or not file_path.is_file():
-        raise HTTPException(status_code=404, detail=f"Dataset '{safe_name}' not found.")
+    """Generate a statistical benchmark table via HTTP GET."""
+    file_path = _resolve_readable_dataset(filename)
 
     try:
         dataset = saes.load(file_path)
-        response.headers["Cache-Control"] = "public, max-age=3600"
+        response.headers["Cache-Control"] = "private, no-store"
         return saes.generate_table(
             dataset=dataset,
             metric=metric,
@@ -337,10 +326,7 @@ def generate_dataset_table(
     paired: Annotated[bool, Form()] = False,
 ) -> StatisticalTableResponse:
     """Generate a statistical benchmark table (ANOVA, Friedman, Wilcoxon, Pairwise) for a saved dataset."""
-    safe_name = Path(filename).name
-    file_path = get_datasets_dir() / safe_name
-    if not file_path.exists() or not file_path.is_file():
-        raise HTTPException(status_code=404, detail=f"Dataset '{safe_name}' not found.")
+    file_path = _resolve_readable_dataset(filename)
 
     try:
         dataset = saes.load(file_path)
@@ -453,10 +439,7 @@ def export_dataset_table(
     pdf_grid_style: Annotated[str, Form()] = "full",
 ) -> Response:
     """Generate and export a statistical benchmark table for a saved dataset in PDF, DOCX, LaTeX, CSV, MD, or HTML."""
-    safe_name = Path(filename).name
-    file_path = get_datasets_dir() / safe_name
-    if not file_path.exists() or not file_path.is_file():
-        raise HTTPException(status_code=404, detail=f"Dataset '{safe_name}' not found.")
+    file_path = _resolve_readable_dataset(filename)
 
     try:
         dataset = saes.load(file_path)
@@ -492,13 +475,13 @@ def export_dataset_table(
             pdf_show_zebra=pdf_show_zebra,
             pdf_grid_style=pdf_grid_style,
         )
-        out_name = f"saes_table_{table_res.metric}_{table_res.table_type}.{ext}"
+        out_name = _safe_download_name(f"saes_table_{table_res.metric}_{table_res.table_type}.{ext}")
         return Response(
             content=file_bytes,
             media_type=media_type,
             headers={
                 "Content-Disposition": f'attachment; filename="{out_name}"',
-                "Cache-Control": "public, max-age=3600",
+                "Cache-Control": "private, no-store",
             },
         )
     except Exception as e:
@@ -521,10 +504,7 @@ def export_dataset_plot(
     dpi: Annotated[int, Form()] = 300,
 ) -> Response:
     """Generate and export a statistical plot or diagram for a saved dataset in PNG, SVG, or PDF."""
-    safe_name = Path(filename).name
-    file_path = get_datasets_dir() / safe_name
-    if not file_path.exists() or not file_path.is_file():
-        raise HTTPException(status_code=404, detail=f"Dataset '{safe_name}' not found.")
+    file_path = _resolve_readable_dataset(filename)
 
     try:
         dataset = saes.load(file_path)
@@ -548,7 +528,7 @@ def export_dataset_plot(
             **kwargs,
         )
         safe_metric = metric or (dataset.metrics[0] if dataset.metrics else "metric")
-        out_name = f"saes_{plot_type}_{safe_metric}.{ext}"
+        out_name = _safe_download_name(f"saes_{plot_type}_{safe_metric}.{ext}")
         return Response(
             content=file_bytes,
             media_type=media_type,
@@ -567,15 +547,12 @@ def get_explore_dataset_from_path(
     instances: Annotated[str | None, Query()] = None,
     alpha: Annotated[float, Query()] = 0.05,
 ) -> DataExplorationResponse:
-    """Explore dataset observations via HTTP GET (cacheable by standard HTTP clients)."""
-    safe_name = Path(filename).name
-    file_path = get_datasets_dir() / safe_name
-    if not file_path.exists() or not file_path.is_file():
-        raise HTTPException(status_code=404, detail=f"Dataset '{safe_name}' not found.")
+    """Explore dataset observations via HTTP GET."""
+    file_path = _resolve_readable_dataset(filename)
 
     try:
         dataset = saes.load(file_path)
-        response.headers["Cache-Control"] = "public, max-age=3600"
+        response.headers["Cache-Control"] = "private, no-store"
         return saes.explore(
             dataset=dataset,
             metrics=_parse_csv_list(metrics),
@@ -596,10 +573,7 @@ def explore_dataset_from_path(
     alpha: Annotated[float, Form()] = 0.05,
 ) -> DataExplorationResponse:
     """Explore observations, reveal multi-metric pivots, check normality, and recommend tests for a saved dataset."""
-    safe_name = Path(filename).name
-    file_path = get_datasets_dir() / safe_name
-    if not file_path.exists() or not file_path.is_file():
-        raise HTTPException(status_code=404, detail=f"Dataset '{safe_name}' not found.")
+    file_path = _resolve_readable_dataset(filename)
 
     try:
         dataset = saes.load(file_path)
@@ -653,10 +627,7 @@ def export_explore_dataset(
     alpha: Annotated[float, Form()] = 0.05,
 ) -> Response:
     """Export an Observations & Data exploration view for a saved dataset in PDF, DOCX, LaTeX, CSV, MD, or HTML."""
-    safe_name = Path(filename).name
-    file_path = get_datasets_dir() / safe_name
-    if not file_path.exists() or not file_path.is_file():
-        raise HTTPException(status_code=404, detail=f"Dataset '{safe_name}' not found.")
+    file_path = _resolve_readable_dataset(filename)
 
     try:
         dataset = saes.load(file_path)
@@ -674,13 +645,13 @@ def export_explore_dataset(
             stat_format=stat_format,
             normality_filter=normality_filter,
         )
-        out_name = f"saes_observations_{view_mode}.{ext}"
+        out_name = _safe_download_name(f"saes_observations_{view_mode}.{ext}")
         return Response(
             content=file_bytes,
             media_type=media_type,
             headers={
                 "Content-Disposition": f'attachment; filename="{out_name}"',
-                "Cache-Control": "public, max-age=3600",
+                "Cache-Control": "private, no-store",
             },
         )
     except Exception as e:
@@ -698,10 +669,7 @@ def get_dataset_profiles(
     posthoc_correction: Annotated[str, Query()] = "holm",
 ) -> PerformanceProfilesResponse:
     """Compute Dolan-Moré performance profiles and multiplicity-adjusted Win/Tie/Loss matrix."""
-    safe_name = Path(filename).name
-    file_path = get_datasets_dir() / safe_name
-    if not file_path.exists() or not file_path.is_file():
-        raise HTTPException(status_code=404, detail=f"Dataset '{safe_name}' not found.")
+    file_path = _resolve_readable_dataset(filename)
 
     try:
         dataset = saes.load(file_path)
@@ -728,10 +696,7 @@ def get_dataset_power(
     paired: Annotated[bool, Query()] = False,
 ) -> PowerAnalysisResponse:
     """Compute statistical power analysis, MDES sensitivity audit, and sample size planning."""
-    safe_name = Path(filename).name
-    file_path = get_datasets_dir() / safe_name
-    if not file_path.exists() or not file_path.is_file():
-        raise HTTPException(status_code=404, detail=f"Dataset '{safe_name}' not found.")
+    file_path = _resolve_readable_dataset(filename)
 
     try:
         dataset = saes.load(file_path)
@@ -759,10 +724,7 @@ def get_dataset_posthoc(
     alpha: Annotated[float, Query()] = 0.05,
 ) -> PostHocResponse:
     """Run Tukey HSD, Games-Howell, Dunnett, Dunn, or Conover-Iman post-hoc tests on a stored dataset."""
-    safe_name = Path(filename).name
-    file_path = get_datasets_dir() / safe_name
-    if not file_path.exists() or not file_path.is_file():
-        raise HTTPException(status_code=404, detail=f"Dataset '{safe_name}' not found.")
+    file_path = _resolve_readable_dataset(filename)
 
     try:
         dataset = saes.load(file_path)
@@ -795,10 +757,7 @@ def get_dataset_tost(
     equal_var: Annotated[bool, Query()] = False,
 ) -> TOSTResponse:
     """Run Two One-Sided Tests (TOST) for statistical equivalence on a stored dataset."""
-    safe_name = Path(filename).name
-    file_path = get_datasets_dir() / safe_name
-    if not file_path.exists() or not file_path.is_file():
-        raise HTTPException(status_code=404, detail=f"Dataset '{safe_name}' not found.")
+    file_path = _resolve_readable_dataset(filename)
 
     try:
         dataset = saes.load(file_path)
@@ -832,10 +791,7 @@ def get_dataset_bayesian_correlated_t(
     rho: Annotated[float | None, Query()] = None,
 ) -> BayesianCorrelatedTResponse:
     """Run Bayesian Correlated t-test (Nadeau & Bengio 2003; Benavoli et al. 2017) on a stored dataset."""
-    safe_name = Path(filename).name
-    file_path = get_datasets_dir() / safe_name
-    if not file_path.exists() or not file_path.is_file():
-        raise HTTPException(status_code=404, detail=f"Dataset '{safe_name}' not found.")
+    file_path = _resolve_readable_dataset(filename)
 
     try:
         dataset = saes.load(file_path)
@@ -866,10 +822,7 @@ def get_dataset_effect_sizes(
     p_adjust: Annotated[str, Query()] = "holm",
 ) -> EffectSizeForestResponse:
     """Compute pairwise standardized effect sizes with exact 95% CIs for a stored dataset."""
-    safe_name = Path(filename).name
-    file_path = get_datasets_dir() / safe_name
-    if not file_path.exists() or not file_path.is_file():
-        raise HTTPException(status_code=404, detail=f"Dataset '{safe_name}' not found.")
+    file_path = _resolve_readable_dataset(filename)
 
     try:
         dataset = saes.load(file_path)
@@ -896,10 +849,7 @@ def get_dataset_reproducibility(
     alpha: Annotated[float, Query()] = 0.05,
 ) -> ReproducibilityResponse:
     """Generate reproducible Python script, Jupyter notebook, and FAIR manifest for a stored dataset."""
-    safe_name = Path(filename).name
-    file_path = get_datasets_dir() / safe_name
-    if not file_path.exists() or not file_path.is_file():
-        raise HTTPException(status_code=404, detail=f"Dataset '{safe_name}' not found.")
+    file_path = _resolve_readable_dataset(filename)
 
     try:
         with open(file_path, encoding="utf-8", errors="replace") as f:
@@ -909,7 +859,7 @@ def get_dataset_reproducibility(
             dataset=dataset,
             metric=metric,
             alpha=alpha,
-            filename=safe_name,
+            filename=file_path.name,
             raw_csv=raw_text,
         )
     except Exception as e:
@@ -918,14 +868,6 @@ def get_dataset_reproducibility(
 
 @router.delete("/{filename}")
 def delete_dataset(filename: str) -> dict[str, str]:
-    """Delete a saved dataset from the backend storage directory."""
-    safe_name = Path(filename).name
-    file_path = get_datasets_dir() / safe_name
-    if not file_path.exists() or not file_path.is_file():
-        raise HTTPException(status_code=404, detail=f"Dataset '{safe_name}' not found.")
-
-    try:
-        file_path.unlink()
-        return {"status": "deleted", "filename": safe_name}
-    except Exception as e:
-        raise HTTPException(status_code=500, detail=f"Error deleting dataset: {e!s}") from e
+    """Delete a user dataset from the active workspace (built-ins are read-only)."""
+    deleted_name = get_workspace().delete(filename)
+    return {"status": "deleted", "filename": deleted_name}

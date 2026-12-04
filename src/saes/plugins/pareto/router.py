@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import json
-import os
 import re
 from pathlib import Path
 from typing import Any
@@ -31,17 +30,11 @@ from saes.plugins.pareto.models import (
     ParetoFront,
 )
 from saes.plugins.pareto.plots import export_front_plot, plot_fronts
-from saes.server.storage import get_datasets_dir
+from saes.server.storage import get_pareto_dir, get_workspace, read_upload_bytes
 
 
-def _get_collections_dir() -> Path:
-    custom = os.getenv("SAES_PARETO_DIR")
-    if custom:
-        path = Path(custom).resolve()
-    else:
-        path = (get_datasets_dir() / "_pareto_collections").resolve()
-    path.mkdir(parents=True, exist_ok=True)
-    return path
+def _get_collections_dir(*, create: bool = True) -> Path:
+    return get_pareto_dir(create=create)
 
 
 def _safe_name(name: str) -> str:
@@ -54,15 +47,19 @@ def _safe_name(name: str) -> str:
 def _save_collection(collection: FrontCollection) -> FrontCollectionSummary:
     safe = _safe_name(collection.name)
     coll = collection.model_copy(update={"name": safe})
-    target = _get_collections_dir() / f"{safe}.json"
+    cdir = _get_collections_dir(create=True)
+    target = (cdir / f"{safe}.json").resolve()
+    if not target.is_relative_to(cdir.resolve()):
+        raise HTTPException(status_code=400, detail="Invalid collection path.")
     target.write_text(coll.model_dump_json(), encoding="utf-8")
     return coll.summary()
 
 
 def _load_stored_collection(name: str) -> FrontCollection:
     safe = _safe_name(name)
-    target = _get_collections_dir() / f"{safe}.json"
-    if not target.is_file():
+    cdir = _get_collections_dir(create=False)
+    target = (cdir / f"{safe}.json").resolve()
+    if not target.is_relative_to(cdir.resolve()) or not target.is_file():
         raise HTTPException(status_code=404, detail=f"Pareto collection '{name}' not found.")
     return FrontCollection.model_validate_json(target.read_text(encoding="utf-8"))
 
@@ -177,7 +174,9 @@ def build_router() -> APIRouter:
 
     @router.get("/collections", response_model=list[CollectionListItem])
     def list_collections() -> list[CollectionListItem]:
-        cdir = _get_collections_dir()
+        cdir = _get_collections_dir(create=False)
+        if not cdir.is_dir():
+            return []
         items: list[CollectionListItem] = []
         for path in sorted(cdir.glob("*.json")):
             try:
@@ -227,14 +226,14 @@ def build_router() -> APIRouter:
         name: str | None = Form(default=None),
         instance: str = Form(default="Problem"),
     ) -> FrontCollectionSummary:
-        raw_bytes = await file.read()
+        raw_bytes = await read_upload_bytes(file)
         fname = file.filename or "fronts.csv"
         coll_name = _safe_name(name or Path(fname).stem)
         try:
             if fname.lower().endswith(".zip"):
                 coll = load_zip(raw_bytes, name=coll_name)
             else:
-                ref_bytes = await reference_file.read() if reference_file is not None else None
+                ref_bytes = await read_upload_bytes(reference_file) if reference_file is not None else None
                 coll = load_csv(
                     raw_bytes,
                     reference_front=ref_bytes,
@@ -275,7 +274,7 @@ def build_router() -> APIRouter:
             alg_name = str(raw_alg).strip()
             if not alg_name:
                 raise HTTPException(status_code=400, detail="Algorithm name cannot be empty.")
-            raw_text = (await up_file.read()).decode("utf-8", errors="replace")
+            raw_text = (await read_upload_bytes(up_file)).decode("utf-8", errors="replace")
             try:
                 arr, parsed_names = _parse_numeric_matrix(raw_text)
             except ValueError as exc:
@@ -314,7 +313,7 @@ def build_router() -> APIRouter:
 
         refs: dict[str, ParetoFront] = {}
         if reference_file is not None:
-            ref_bytes = await reference_file.read()
+            ref_bytes = await read_upload_bytes(reference_file)
             loaded_refs = load_reference_front(ref_bytes, instance=inst_clean)
             for ref_inst, ref_pf in loaded_refs.items():
                 if expected_obj is not None and ref_pf.n_objectives == expected_obj:
@@ -331,8 +330,9 @@ def build_router() -> APIRouter:
     @router.delete("/collections/{name}")
     def delete_collection(name: str) -> dict[str, str]:
         safe = _safe_name(name)
-        target = _get_collections_dir() / f"{safe}.json"
-        if not target.is_file():
+        cdir = _get_collections_dir(create=False)
+        target = (cdir / f"{safe}.json").resolve()
+        if not target.is_relative_to(cdir.resolve()) or not target.is_file():
             raise HTTPException(status_code=404, detail=f"Pareto collection '{name}' not found.")
         target.unlink()
         return {"deleted": safe}
@@ -499,8 +499,7 @@ def build_router() -> APIRouter:
         fname = _safe_name(req.dataset_filename)
         if not fname.lower().endswith(".csv"):
             fname = f"{fname}.csv"
-        out_path = get_datasets_dir() / fname
-        ds.df.to_csv(out_path, index=False)
+        get_workspace().write_text(fname, ds.df.to_csv(index=False))
 
         return ToDatasetResponse(
             filename=fname,
