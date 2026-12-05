@@ -19,6 +19,7 @@ from typing import Literal
 from fastapi import HTTPException, UploadFile
 
 from saes.datasets import BUNDLED_DATASETS, dataset_path
+from saes.server.cache import invalidate_dataset_cache
 from saes.server.config import get_server_config
 from saes.server.sessions import (
     get_base_datasets_dir,
@@ -243,6 +244,7 @@ class DatasetWorkspace:
         self._check_dataset_quota(target)
         self._ensure_root()
         target.write_bytes(content)
+        invalidate_dataset_cache(target)
         return target
 
     def write_text(self, filename: str, content: str) -> Path:
@@ -255,6 +257,7 @@ class DatasetWorkspace:
         user_path = self._resolve_user_path(safe_name)
         if self.root.is_dir() and user_path.is_file():
             user_path.unlink()
+            invalidate_dataset_cache(user_path)
             if self.is_partitioned:
                 touch_session_activity(self.root, force=True)
             return safe_name
