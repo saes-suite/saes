@@ -1,7 +1,7 @@
 """Thread-safe, multi-user-safe server-side LRU caching for SAES REST endpoints.
 
 Caches both parsed :class:`~saes.domain.models.Dataset` objects and computed
-statistical responses keyed by ``(resolved_path, st_mtime_ns, st_size)`` plus
+statistical responses keyed by ``(resolved_path, st_size, content_blake2b)`` plus
 canonicalized query parameters.
 
 Design properties:
@@ -9,15 +9,17 @@ Design properties:
   ``<root>/sessions/<session_id>/``, so their resolved paths are strictly
   disjoint. Read-only built-in datasets share a single canonical path and
   safely benefit from shared caching across sessions.
-- **Automatic freshness**: Any file edit, overwrite, or replacement changes
-  ``st_mtime_ns`` and/or ``st_size``, immediately invalidating stale entries.
-  Explicit invalidation is also invoked on upload, update, and delete.
+- **Automatic freshness**: Any file edit, overwrite, or replacement changes the
+  BLAKE2b content digest (immune to coarse Linux/Docker ``mtime`` granularity),
+  immediately invalidating stale entries. Explicit invalidation is also invoked
+  on upload, update, and delete.
 - **Thread-safe & bounded**: Guarded by an ``RLock`` with strict LRU eviction
   for FastAPI's sync worker threadpool.
 """
 
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 import threading
@@ -64,10 +66,11 @@ def _parse_limit(env_var: str, default: int) -> int:
         return default
 
 
-def _file_fingerprint(file_path: Path) -> tuple[str, int, int]:
+def _file_fingerprint(file_path: Path) -> tuple[str, int, str]:
     resolved = file_path.resolve()
-    stat = resolved.stat()
-    return (str(resolved), stat.st_mtime_ns, stat.st_size)
+    raw = resolved.read_bytes()
+    digest = hashlib.blake2b(raw, digest_size=16).hexdigest()
+    return (str(resolved), len(raw), digest)
 
 
 def _canonicalize_params(params: dict[str, Any]) -> str:
@@ -94,8 +97,8 @@ class ServerResultCache:
         self._lock = threading.RLock()
         self._max_dataset_entries = max_dataset_entries
         self._max_result_entries = max_result_entries
-        self._datasets: OrderedDict[tuple[str, int, int], Dataset] = OrderedDict()
-        self._results: OrderedDict[tuple[str, str, int, int, str], Any] = OrderedDict()
+        self._datasets: OrderedDict[tuple[str, int, str], Dataset] = OrderedDict()
+        self._results: OrderedDict[tuple[str, str, int, str, str], Any] = OrderedDict()
         self._dataset_hits = 0
         self._dataset_misses = 0
         self._result_hits = 0
@@ -146,9 +149,9 @@ class ServerResultCache:
         if not _is_cache_enabled() or limit == 0:
             return compute_fn()
 
-        resolved_str, mtime_ns, size = _file_fingerprint(file_path)
+        resolved_str, size, digest = _file_fingerprint(file_path)
         params_key = _canonicalize_params(params)
-        key = (namespace, resolved_str, mtime_ns, size, params_key)
+        key = (namespace, resolved_str, size, digest, params_key)
 
         with self._lock:
             if key in self._results:
