@@ -7,6 +7,7 @@ from fastapi import APIRouter, File, Form, HTTPException, Query, Response, Uploa
 
 import saes
 from saes.io.csv_reader import CSVReader
+from saes.server.cache import cached_file_result, get_cached_dataset
 from saes.server.helpers import (
     build_cell_analysis_schemas,
     run_bayesian_correlated_t_for_dataset,
@@ -190,14 +191,17 @@ def validate_dataset_from_path(filename: str) -> ValidationResponse:
     file_path = _resolve_readable_dataset(filename)
 
     try:
-        dataset = saes.load(file_path)
-        report = saes.validate(dataset)
-        return ValidationResponse(
-            is_valid=report.is_valid,
-            error_count=len(report.errors),
-            warning_count=len(report.warnings),
-            issues=report.issues,
-        )
+        def _compute() -> ValidationResponse:
+            dataset = get_cached_dataset(file_path)
+            report = saes.validate(dataset)
+            return ValidationResponse(
+                is_valid=report.is_valid,
+                error_count=len(report.errors),
+                warning_count=len(report.warnings),
+                issues=report.issues,
+            )
+
+        return cached_file_result(file_path, "validate", {}, _compute)
     except Exception as e:
         raise HTTPException(status_code=400, detail=f"Dataset validation error: {e!s}") from e
 
@@ -212,9 +216,17 @@ def analyze_dataset_from_path(
     file_path = _resolve_readable_dataset(filename)
 
     try:
-        dataset = saes.load(file_path)
-        results = build_cell_analysis_schemas(dataset, alpha=alpha, paired=paired)
-        return AnalysisResponse(cells_count=len(results), results=results)
+        def _compute() -> AnalysisResponse:
+            dataset = get_cached_dataset(file_path)
+            results = build_cell_analysis_schemas(dataset, alpha=alpha, paired=paired)
+            return AnalysisResponse(cells_count=len(results), results=results)
+
+        return cached_file_result(
+            file_path,
+            "analyze",
+            {"alpha": alpha, "paired": paired},
+            _compute,
+        )
     except Exception as e:
         raise HTTPException(status_code=400, detail=f"Statistical analysis error: {e!s}") from e
 
@@ -237,19 +249,34 @@ def ranking_dataset_from_path(
     file_path = _resolve_readable_dataset(filename)
 
     try:
-        dataset = saes.load(file_path)
-        return run_ranking_bundle(
-            dataset=dataset,
-            metric=metric,
-            alpha=alpha,
-            scope=scope,
-            instance=instance,
-            rope_percent=rope_percent,
-            rope=rope,
-            prior_strength=prior_strength,
-            algo_a=algo_a,
-            algo_b=algo_b,
-            bayesian_method=bayesian_method,
+        return cached_file_result(
+            file_path,
+            "ranking",
+            {
+                "metric": metric,
+                "alpha": alpha,
+                "scope": scope,
+                "instance": instance,
+                "rope_percent": rope_percent,
+                "rope": rope,
+                "prior_strength": prior_strength,
+                "algo_a": algo_a,
+                "algo_b": algo_b,
+                "bayesian_method": bayesian_method,
+            },
+            lambda: run_ranking_bundle(
+                dataset=get_cached_dataset(file_path),
+                metric=metric,
+                alpha=alpha,
+                scope=scope,
+                instance=instance,
+                rope_percent=rope_percent,
+                rope=rope,
+                prior_strength=prior_strength,
+                algo_a=algo_a,
+                algo_b=algo_b,
+                bayesian_method=bayesian_method,
+            ),
         )
     except Exception as e:
         raise HTTPException(status_code=400, detail=f"Ranking analysis error: {e!s}") from e
@@ -284,23 +311,45 @@ def get_dataset_table(
     file_path = _resolve_readable_dataset(filename)
 
     try:
-        dataset = saes.load(file_path)
+        alg_filter = _parse_csv_list(algorithms_filter)
+        inst_filter = _parse_csv_list(instances_filter)
         response.headers["Cache-Control"] = "private, no-store"
-        return saes.generate_table(
-            dataset=dataset,
-            metric=metric,
-            table_type=table_type,
-            test_type=test_type,
-            posthoc_correction=posthoc_correction,
-            summary_stat=summary_stat,
-            reference_algorithm=reference_algorithm,
-            scope=scope,
-            selected_instance=selected_instance,
-            algorithms_filter=_parse_csv_list(algorithms_filter),
-            instances_filter=_parse_csv_list(instances_filter),
-            alpha=alpha,
-            precision=precision,
-            paired=paired,
+        return cached_file_result(
+            file_path,
+            "tables",
+            {
+                "metric": metric,
+                "table_type": table_type,
+                "test_type": test_type,
+                "posthoc_correction": posthoc_correction,
+                "summary_stat": summary_stat,
+                "reference_algorithm": reference_algorithm,
+                "scope": scope,
+                "selected_instance": selected_instance,
+                "algorithms_filter": alg_filter,
+                "instances_filter": inst_filter,
+                "alpha": alpha,
+                "precision": precision,
+                "latex_document_mode": "standalone",
+                "latex_notation": "scientific",
+                "paired": paired,
+            },
+            lambda: saes.generate_table(
+                dataset=get_cached_dataset(file_path),
+                metric=metric,
+                table_type=table_type,
+                test_type=test_type,
+                posthoc_correction=posthoc_correction,
+                summary_stat=summary_stat,
+                reference_algorithm=reference_algorithm,
+                scope=scope,
+                selected_instance=selected_instance,
+                algorithms_filter=alg_filter,
+                instances_filter=inst_filter,
+                alpha=alpha,
+                precision=precision,
+                paired=paired,
+            ),
         )
     except Exception as e:
         raise HTTPException(status_code=400, detail=f"Table generation error: {e!s}") from e
@@ -329,24 +378,46 @@ def generate_dataset_table(
     file_path = _resolve_readable_dataset(filename)
 
     try:
-        dataset = saes.load(file_path)
-        return saes.generate_table(
-            dataset=dataset,
-            metric=metric,
-            table_type=table_type,
-            test_type=test_type,
-            posthoc_correction=posthoc_correction,
-            summary_stat=summary_stat,
-            reference_algorithm=reference_algorithm,
-            scope=scope,
-            selected_instance=selected_instance,
-            algorithms_filter=_parse_csv_list(algorithms_filter),
-            instances_filter=_parse_csv_list(instances_filter),
-            alpha=alpha,
-            precision=precision,
-            latex_document_mode=latex_document_mode,
-            latex_notation=latex_notation,
-            paired=paired,
+        alg_filter = _parse_csv_list(algorithms_filter)
+        inst_filter = _parse_csv_list(instances_filter)
+        return cached_file_result(
+            file_path,
+            "tables",
+            {
+                "metric": metric,
+                "table_type": table_type,
+                "test_type": test_type,
+                "posthoc_correction": posthoc_correction,
+                "summary_stat": summary_stat,
+                "reference_algorithm": reference_algorithm,
+                "scope": scope,
+                "selected_instance": selected_instance,
+                "algorithms_filter": alg_filter,
+                "instances_filter": inst_filter,
+                "alpha": alpha,
+                "precision": precision,
+                "latex_document_mode": latex_document_mode,
+                "latex_notation": latex_notation,
+                "paired": paired,
+            },
+            lambda: saes.generate_table(
+                dataset=get_cached_dataset(file_path),
+                metric=metric,
+                table_type=table_type,
+                test_type=test_type,
+                posthoc_correction=posthoc_correction,
+                summary_stat=summary_stat,
+                reference_algorithm=reference_algorithm,
+                scope=scope,
+                selected_instance=selected_instance,
+                algorithms_filter=alg_filter,
+                instances_filter=inst_filter,
+                alpha=alpha,
+                precision=precision,
+                latex_document_mode=latex_document_mode,
+                latex_notation=latex_notation,
+                paired=paired,
+            ),
         )
     except Exception as e:
         raise HTTPException(status_code=400, detail=f"Table generation error: {e!s}") from e
@@ -442,24 +513,46 @@ def export_dataset_table(
     file_path = _resolve_readable_dataset(filename)
 
     try:
-        dataset = saes.load(file_path)
-        table_res = saes.generate_table(
-            dataset=dataset,
-            metric=metric,
-            table_type=table_type,
-            test_type=test_type,
-            posthoc_correction=posthoc_correction,
-            summary_stat=summary_stat,
-            reference_algorithm=reference_algorithm,
-            scope=scope,
-            selected_instance=selected_instance,
-            algorithms_filter=_parse_csv_list(algorithms_filter),
-            instances_filter=_parse_csv_list(instances_filter),
-            alpha=alpha,
-            precision=precision,
-            latex_document_mode=latex_document_mode,
-            latex_notation=latex_notation,
-            paired=paired,
+        alg_filter = _parse_csv_list(algorithms_filter)
+        inst_filter = _parse_csv_list(instances_filter)
+        table_res = cached_file_result(
+            file_path,
+            "tables",
+            {
+                "metric": metric,
+                "table_type": table_type,
+                "test_type": test_type,
+                "posthoc_correction": posthoc_correction,
+                "summary_stat": summary_stat,
+                "reference_algorithm": reference_algorithm,
+                "scope": scope,
+                "selected_instance": selected_instance,
+                "algorithms_filter": alg_filter,
+                "instances_filter": inst_filter,
+                "alpha": alpha,
+                "precision": precision,
+                "latex_document_mode": latex_document_mode,
+                "latex_notation": latex_notation,
+                "paired": paired,
+            },
+            lambda: saes.generate_table(
+                dataset=get_cached_dataset(file_path),
+                metric=metric,
+                table_type=table_type,
+                test_type=test_type,
+                posthoc_correction=posthoc_correction,
+                summary_stat=summary_stat,
+                reference_algorithm=reference_algorithm,
+                scope=scope,
+                selected_instance=selected_instance,
+                algorithms_filter=alg_filter,
+                instances_filter=inst_filter,
+                alpha=alpha,
+                precision=precision,
+                latex_document_mode=latex_document_mode,
+                latex_notation=latex_notation,
+                paired=paired,
+            ),
         )
         file_bytes, media_type, ext = export_statistical_table(
             table_res,
@@ -507,7 +600,7 @@ def export_dataset_plot(
     file_path = _resolve_readable_dataset(filename)
 
     try:
-        dataset = saes.load(file_path)
+        dataset = get_cached_dataset(file_path)
         kwargs: dict[str, object] = {
             "alpha": alpha,
             "scope": scope,
@@ -551,14 +644,26 @@ def get_explore_dataset_from_path(
     file_path = _resolve_readable_dataset(filename)
 
     try:
-        dataset = saes.load(file_path)
+        metrics_list = _parse_csv_list(metrics)
+        algos_list = _parse_csv_list(algorithms)
+        inst_list = _parse_csv_list(instances)
         response.headers["Cache-Control"] = "private, no-store"
-        return saes.explore(
-            dataset=dataset,
-            metrics=_parse_csv_list(metrics),
-            algorithms=_parse_csv_list(algorithms),
-            instances=_parse_csv_list(instances),
-            alpha=alpha,
+        return cached_file_result(
+            file_path,
+            "explore",
+            {
+                "metrics": metrics_list,
+                "algorithms": algos_list,
+                "instances": inst_list,
+                "alpha": alpha,
+            },
+            lambda: saes.explore(
+                dataset=get_cached_dataset(file_path),
+                metrics=metrics_list,
+                algorithms=algos_list,
+                instances=inst_list,
+                alpha=alpha,
+            ),
         )
     except Exception as e:
         raise HTTPException(status_code=400, detail=f"Data exploration error: {e!s}") from e
@@ -576,13 +681,25 @@ def explore_dataset_from_path(
     file_path = _resolve_readable_dataset(filename)
 
     try:
-        dataset = saes.load(file_path)
-        return saes.explore(
-            dataset=dataset,
-            metrics=_parse_csv_list(metrics),
-            algorithms=_parse_csv_list(algorithms),
-            instances=_parse_csv_list(instances),
-            alpha=alpha,
+        metrics_list = _parse_csv_list(metrics)
+        algos_list = _parse_csv_list(algorithms)
+        inst_list = _parse_csv_list(instances)
+        return cached_file_result(
+            file_path,
+            "explore",
+            {
+                "metrics": metrics_list,
+                "algorithms": algos_list,
+                "instances": inst_list,
+                "alpha": alpha,
+            },
+            lambda: saes.explore(
+                dataset=get_cached_dataset(file_path),
+                metrics=metrics_list,
+                algorithms=algos_list,
+                instances=inst_list,
+                alpha=alpha,
+            ),
         )
     except Exception as e:
         raise HTTPException(status_code=400, detail=f"Data exploration error: {e!s}") from e
@@ -630,13 +747,25 @@ def export_explore_dataset(
     file_path = _resolve_readable_dataset(filename)
 
     try:
-        dataset = saes.load(file_path)
-        exp_res = saes.explore(
-            dataset=dataset,
-            metrics=_parse_csv_list(metrics),
-            algorithms=_parse_csv_list(algorithms),
-            instances=_parse_csv_list(instances),
-            alpha=alpha,
+        metrics_list = _parse_csv_list(metrics)
+        algos_list = _parse_csv_list(algorithms)
+        inst_list = _parse_csv_list(instances)
+        exp_res = cached_file_result(
+            file_path,
+            "explore",
+            {
+                "metrics": metrics_list,
+                "algorithms": algos_list,
+                "instances": inst_list,
+                "alpha": alpha,
+            },
+            lambda: saes.explore(
+                dataset=get_cached_dataset(file_path),
+                metrics=metrics_list,
+                algorithms=algos_list,
+                instances=inst_list,
+                alpha=alpha,
+            ),
         )
         file_bytes, media_type, ext = export_exploration_table(
             exploration=exp_res,
@@ -672,14 +801,24 @@ def get_dataset_profiles(
     file_path = _resolve_readable_dataset(filename)
 
     try:
-        dataset = saes.load(file_path)
-        return saes.compute_performance_profiles(
-            dataset=dataset,
-            metric=metric,
-            alpha=alpha,
-            max_tau=max_tau,
-            paired=paired,
-            posthoc_correction=posthoc_correction,
+        return cached_file_result(
+            file_path,
+            "profiles",
+            {
+                "metric": metric,
+                "alpha": alpha,
+                "max_tau": max_tau,
+                "paired": paired,
+                "posthoc_correction": posthoc_correction,
+            },
+            lambda: saes.compute_performance_profiles(
+                dataset=get_cached_dataset(file_path),
+                metric=metric,
+                alpha=alpha,
+                max_tau=max_tau,
+                paired=paired,
+                posthoc_correction=posthoc_correction,
+            ),
         )
     except Exception as e:
         raise HTTPException(status_code=400, detail=f"Performance profile error: {e!s}") from e
@@ -699,14 +838,24 @@ def get_dataset_power(
     file_path = _resolve_readable_dataset(filename)
 
     try:
-        dataset = saes.load(file_path)
-        return saes.analyze_statistical_power(
-            dataset=dataset,
-            metric=metric,
-            alpha=alpha,
-            target_power=target_power,
-            target_effect_size=target_effect_size,
-            paired=paired,
+        return cached_file_result(
+            file_path,
+            "power",
+            {
+                "metric": metric,
+                "alpha": alpha,
+                "target_power": target_power,
+                "target_effect_size": target_effect_size,
+                "paired": paired,
+            },
+            lambda: saes.analyze_statistical_power(
+                dataset=get_cached_dataset(file_path),
+                metric=metric,
+                alpha=alpha,
+                target_power=target_power,
+                target_effect_size=target_effect_size,
+                paired=paired,
+            ),
         )
     except Exception as e:
         raise HTTPException(status_code=400, detail=f"Power analysis error: {e!s}") from e
@@ -727,15 +876,26 @@ def get_dataset_posthoc(
     file_path = _resolve_readable_dataset(filename)
 
     try:
-        dataset = saes.load(file_path)
-        return run_posthoc_for_dataset(
-            dataset=dataset,
-            metric=metric,
-            instance=instance,
-            method=method,
-            control=control,
-            p_adjust=p_adjust,
-            alpha=alpha,
+        return cached_file_result(
+            file_path,
+            "posthoc",
+            {
+                "metric": metric,
+                "instance": instance,
+                "method": method,
+                "control": control,
+                "p_adjust": p_adjust,
+                "alpha": alpha,
+            },
+            lambda: run_posthoc_for_dataset(
+                dataset=get_cached_dataset(file_path),
+                metric=metric,
+                instance=instance,
+                method=method,
+                control=control,
+                p_adjust=p_adjust,
+                alpha=alpha,
+            ),
         )
     except Exception as e:
         raise HTTPException(status_code=400, detail=f"Post-hoc analysis error: {e!s}") from e
@@ -760,19 +920,34 @@ def get_dataset_tost(
     file_path = _resolve_readable_dataset(filename)
 
     try:
-        dataset = saes.load(file_path)
-        return run_tost_for_dataset(
-            dataset=dataset,
-            metric=metric,
-            algo_a=algo_a,
-            algo_b=algo_b,
-            low_eqbound=low_eqbound,
-            high_eqbound=high_eqbound,
-            scope=scope,
-            instance=instance,
-            alpha=alpha,
-            paired=paired,
-            equal_var=equal_var,
+        return cached_file_result(
+            file_path,
+            "tost",
+            {
+                "metric": metric,
+                "algo_a": algo_a,
+                "algo_b": algo_b,
+                "low_eqbound": low_eqbound,
+                "high_eqbound": high_eqbound,
+                "scope": scope,
+                "instance": instance,
+                "alpha": alpha,
+                "paired": paired,
+                "equal_var": equal_var,
+            },
+            lambda: run_tost_for_dataset(
+                dataset=get_cached_dataset(file_path),
+                metric=metric,
+                algo_a=algo_a,
+                algo_b=algo_b,
+                low_eqbound=low_eqbound,
+                high_eqbound=high_eqbound,
+                scope=scope,
+                instance=instance,
+                alpha=alpha,
+                paired=paired,
+                equal_var=equal_var,
+            ),
         )
     except Exception as e:
         raise HTTPException(status_code=400, detail=f"TOST equivalence error: {e!s}") from e
@@ -794,16 +969,28 @@ def get_dataset_bayesian_correlated_t(
     file_path = _resolve_readable_dataset(filename)
 
     try:
-        dataset = saes.load(file_path)
-        return run_bayesian_correlated_t_for_dataset(
-            dataset=dataset,
-            metric=metric,
-            algo_a=algo_a,
-            algo_b=algo_b,
-            scope=scope,
-            instance=instance,
-            rope=rope,
-            rho=rho,
+        return cached_file_result(
+            file_path,
+            "bayesian_correlated_t",
+            {
+                "metric": metric,
+                "algo_a": algo_a,
+                "algo_b": algo_b,
+                "scope": scope,
+                "instance": instance,
+                "rope": rope,
+                "rho": rho,
+            },
+            lambda: run_bayesian_correlated_t_for_dataset(
+                dataset=get_cached_dataset(file_path),
+                metric=metric,
+                algo_a=algo_a,
+                algo_b=algo_b,
+                scope=scope,
+                instance=instance,
+                rope=rope,
+                rho=rho,
+            ),
         )
     except Exception as e:
         raise HTTPException(status_code=400, detail=f"Bayesian correlated t-test error: {e!s}") from e
@@ -825,17 +1012,33 @@ def get_dataset_effect_sizes(
     file_path = _resolve_readable_dataset(filename)
 
     try:
-        dataset = saes.load(file_path)
-        target_metric = metric if (metric and metric in dataset.metrics) else dataset.metrics[0]
-        return saes.statistics.effect_size_forest(
-            dataset=dataset,
-            metric=target_metric,
-            scope=scope,
-            instance=instance,
-            reference_algorithm=reference_algorithm,
-            alpha=alpha,
-            paired=paired,
-            p_adjust=p_adjust,
+        def _compute() -> EffectSizeForestResponse:
+            dataset = get_cached_dataset(file_path)
+            target_metric = metric if (metric and metric in dataset.metrics) else dataset.metrics[0]
+            return saes.statistics.effect_size_forest(
+                dataset=dataset,
+                metric=target_metric,
+                scope=scope,
+                instance=instance,
+                reference_algorithm=reference_algorithm,
+                alpha=alpha,
+                paired=paired,
+                p_adjust=p_adjust,
+            )
+
+        return cached_file_result(
+            file_path,
+            "effect_sizes",
+            {
+                "metric": metric,
+                "scope": scope,
+                "instance": instance,
+                "reference_algorithm": reference_algorithm,
+                "alpha": alpha,
+                "paired": paired,
+                "p_adjust": p_adjust,
+            },
+            _compute,
         )
     except Exception as e:
         raise HTTPException(status_code=400, detail=f"Effect-size computation error: {e!s}") from e
@@ -852,15 +1055,23 @@ def get_dataset_reproducibility(
     file_path = _resolve_readable_dataset(filename)
 
     try:
-        with open(file_path, encoding="utf-8", errors="replace") as f:
-            raw_text = f.read()
-        dataset = saes.load(file_path)
-        return saes.generate_reproducibility_artifacts(
-            dataset=dataset,
-            metric=metric,
-            alpha=alpha,
-            filename=file_path.name,
-            raw_csv=raw_text,
+        def _compute() -> ReproducibilityResponse:
+            with open(file_path, encoding="utf-8", errors="replace") as f:
+                raw_text = f.read()
+            dataset = get_cached_dataset(file_path)
+            return saes.generate_reproducibility_artifacts(
+                dataset=dataset,
+                metric=metric,
+                alpha=alpha,
+                filename=file_path.name,
+                raw_csv=raw_text,
+            )
+
+        return cached_file_result(
+            file_path,
+            "reproducibility",
+            {"metric": metric, "alpha": alpha},
+            _compute,
         )
     except Exception as e:
         raise HTTPException(status_code=400, detail=f"Reproducibility error: {e!s}") from e
