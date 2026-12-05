@@ -7,11 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [Released]
+
+## [2.5.1] — 2026-12-05 (@rorro6787)
+
 ### Fixed
 
 - Switched `saes.server.cache._file_fingerprint` from `st_mtime_ns` to a BLAKE2b content digest (`(resolved_path, size_bytes, blake2b)`) so same-length file edits within a single Linux/Docker kernel `mtime` tick always invalidate cached entries reliably.
-
-## [Released]
 
 ## [2.5.0] — 2026-12-05 (@rorro6787)
 
