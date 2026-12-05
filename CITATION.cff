@@ -2,8 +2,8 @@ cff-version: 1.2.0
 message: "If you use SAES in scientific publications or empirical algorithm benchmarks, please cite it as below."
 type: software
 title: "SAES: Stochastic Algorithm Evaluation Suite"
-version: "2.4.1"
-date-released: "2026-12-04"
+version: "2.4.2"
+date-released: "2026-12-05"
 doi: 10.5281/zenodo.15683419
 identifiers:
   - type: doi

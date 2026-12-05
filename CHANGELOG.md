@@ -7,11 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [Released]
+
+## [2.4.2] — 2026-12-05 (@rorro6787)
+
 ### Added
 
 - Added `description.md` at the repository root as the canonical base description consumed by automated Zenodo release publishing.
-
-## [Released]
 
 ## [2.4.1] — 2026-12-04 (@rorro6787)
 
