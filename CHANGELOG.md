@@ -7,11 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [Released]
+
+## [2.5.0] — 2026-12-05 (@rorro6787)
+
 ### Added
 
 - Added thread-safe, multi-user-safe server-side bounded LRU caching (`saes.server.cache.ServerResultCache`) for parsed datasets and computed REST endpoint results (`/validate`, `/analyze`, `/ranking`, `/tables`, `/explore`, `/profiles`, `/power`, `/posthoc`, `/tost`, `/bayesian/correlated-ttest`, `/effect-sizes`, `/reproducibility`), keyed by `(resolved_path, st_mtime_ns, st_size)` + canonicalized parameters with automatic invalidation on dataset upload, update, and deletion (configurable via `SAES_SERVER_CACHE_ENABLED`, `SAES_SERVER_CACHE_MAX_ENTRIES`, `SAES_SERVER_DATASET_CACHE_MAX_ENTRIES`).
-
-## [Released]
 
 ## [2.4.2] — 2026-12-05 (@rorro6787)
 
