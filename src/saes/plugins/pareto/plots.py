@@ -411,7 +411,12 @@ def _plotly_axis_kwargs(style: _PlotStyle, title_text: str | None, *, is_x: bool
         "ticks": "outside" if show_ticks else "",
         "ticklen": 4,
         "tickcolor": style.axis_line_color,
-        "tickfont": {"family": style.font_family, "size": tick_size, "color": style.fg_secondary},
+        "tickfont": {
+            "family": style.font_family,
+            "size": tick_size,
+            "color": style.fg_secondary,
+            "weight": "bold" if style.bold_ticks else "normal",
+        },
         "automargin": True,
     }
     if show_title and title_text:
@@ -1040,6 +1045,7 @@ def _plot_interactive(
                     "family": style.font_family,
                     "size": max(9, style.font_size - 2),
                     "color": style.fg_secondary,
+                    "weight": "bold" if style.bold_ticks else "normal",
                 },
             }
 
@@ -1514,6 +1520,15 @@ def _plot_matplotlib(
                 ax_3d.set_ylabel(obj_names[1], fontsize=axis_size, fontweight=label_weight)
             if style.label_mode == "all":
                 ax_3d.set_zlabel(obj_names[2], fontsize=axis_size, fontweight=label_weight)
+            if not style.show_x_ticks:
+                ax_3d.set_xticklabels([])
+            if not style.show_y_ticks:
+                ax_3d.set_yticklabels([])
+            if style.label_mode == "none":
+                ax_3d.set_zticklabels([])
+            if style.bold_ticks:
+                for tick_lbl in [*ax_3d.get_xticklabels(), *ax_3d.get_yticklabels(), *ax_3d.get_zticklabels()]:
+                    tick_lbl.set_fontweight("bold")
             ax_3d.grid(style.show_grid)
             default_full = (
                 f"3D Reference Pareto Front — {instance}" if not algs else f"3D Pareto Fronts — {instance}"
