@@ -7,11 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [Released]
+
+## [2.5.2] — 2026-12-08 (@rorro6787)
+
 ### Fixed
 
 - Applied `bold_mode="all"` tick font weight (`tickfont.weight`) to interactive 2D and 3D Plotly Pareto plots and tick visibility/bolding to static 3D Matplotlib exports in `saes.plugins.pareto.plots`.
-
-## [Released]
 
 ## [2.5.1] — 2026-12-05 (@rorro6787)
 
