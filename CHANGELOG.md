@@ -7,12 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [Released]
+
+## [2.6.0] — 2026-12-09 (@rorro6787)
+
 ### Added
 
 - Added Apache Parquet dataset input support (`saes.io.ParquetReader`, `AnalysisPipeline.load_parquet()`, and automatic CSV/Parquet format detection in `AnalysisPipeline.load()` and `saes.load()` via `.parquet`/`.pq` extension and `b"PAR1"` magic header for `BytesIO` buffers and REST uploads), backed by an optional `parquet` extra (`pyarrow>=15.0.0`, also included in `all` and `dev`).
 - Extended `saes.server.storage.DatasetWorkspace` and `/api/v1/datasets` REST endpoints (`upload`, `list`, `get`, `update`, `validate`, `analyze`, `delete`) to store and serve `.parquet`/`.pq` benchmark datasets natively alongside `.csv`.
-
-## [Released]
 
 ## [2.5.2] — 2026-12-08 (@rorro6787)
 
