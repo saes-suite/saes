@@ -1,10 +1,10 @@
 # Quickstart Guide
 
-This guide gets you from a raw benchmark CSV to validated statistical conclusions, publication-ready LaTeX tables, vector figures, and a FAIR reproducibility script in under five minutes.
+This guide gets you from a raw benchmark CSV or Apache Parquet file to validated statistical conclusions, publication-ready LaTeX tables, vector figures, and a FAIR reproducibility script in under five minutes.
 
-## 1. Required Tidy Long-Format CSV Schema
+## 1. Required Tidy Long-Format Schema (CSV & Parquet)
 
-SAES validates every benchmark dataset against a strict six-column tidy schema:
+SAES validates every benchmark dataset (CSV or Apache Parquet — auto-detected by `saes.load()`) against a strict six-column tidy schema:
 
 | Column | Type | Example | Description |
 | :--- | :--- | :--- | :--- |
@@ -35,7 +35,7 @@ SAES validates every benchmark dataset against a strict six-column tidy schema:
 ```python
 import saes
 
-# 1. Load & validate (use saes.load("your_file.csv") for custom benchmark files)
+# 1. Load & validate (use saes.load("your_file.csv") or saes.load("your_file.parquet") for custom files)
 ds = saes.datasets.load_metaheuristics()
 val = saes.validate(ds)
 assert val.is_valid, f"Validation failed: {val.issues}"

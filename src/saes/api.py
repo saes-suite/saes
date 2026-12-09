@@ -87,16 +87,19 @@ from saes.validation.inspector import inspect_csv, repair_csv
 
 
 def load(source: Any) -> Dataset:
-    """Load a CSV dataset into a SAES Dataset object.
+    """Load a CSV or Apache Parquet dataset into a SAES Dataset object.
+
+    Format is auto-detected from the file extension (``.parquet`` / ``.pq``) or the
+    ``b"PAR1"`` magic header for binary buffers.
 
     Args:
-        source: Filepath or file-like buffer.
+        source: Filepath (``str`` or ``Path``) or file-like buffer.
 
     Returns:
         Dataset entity.
     """
     pipeline = AnalysisPipeline()
-    return pipeline.load_csv(source)
+    return pipeline.load(source)
 
 
 def validate(dataset: Dataset) -> ValidationReport:

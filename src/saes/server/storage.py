@@ -61,6 +61,15 @@ def get_builtin_dataset_map() -> dict[str, Path]:
     return mapping
 
 
+_SUPPORTED_DATASET_SUFFIXES = (".csv", ".parquet", ".pq")
+_PARQUET_SUFFIXES = (".parquet", ".pq")
+
+
+def is_parquet_path(path_or_name: Path | str) -> bool:
+    """Return ``True`` when a filename or path has a Parquet extension."""
+    return Path(path_or_name).suffix.lower() in _PARQUET_SUFFIXES
+
+
 def count_csv_rows(file_path: Path) -> int:
     """Count non-empty data rows in a CSV file, excluding the header."""
     try:
@@ -72,6 +81,23 @@ def count_csv_rows(file_path: Path) -> int:
         return max(0, count - 1)
     except Exception:
         return 0
+
+
+def count_dataset_rows(file_path: Path) -> int:
+    """Count data rows in a CSV or Parquet dataset file."""
+    if is_parquet_path(file_path):
+        try:
+            import pyarrow.parquet as pq
+
+            return int(pq.read_metadata(file_path).num_rows)
+        except Exception:
+            try:
+                import saes
+
+                return int(len(saes.load(file_path).df))
+            except Exception:
+                return 0
+    return count_csv_rows(file_path)
 
 
 def sanitize_csv_filename(filename: str, *, append_csv: bool = False) -> str:
@@ -88,11 +114,16 @@ def sanitize_csv_filename(filename: str, *, append_csv: bool = False) -> str:
     ):
         raise HTTPException(status_code=400, detail="Invalid dataset filename.")
 
-    if append_csv and not raw.lower().endswith(".csv"):
+    lower = raw.lower()
+    if append_csv and not lower.endswith(_SUPPORTED_DATASET_SUFFIXES):
         raw = f"{raw}.csv"
+        lower = raw.lower()
 
-    if not raw.lower().endswith(".csv"):
-        raise HTTPException(status_code=400, detail="Dataset filename must have a .csv extension.")
+    if not lower.endswith(_SUPPORTED_DATASET_SUFFIXES):
+        raise HTTPException(
+            status_code=400,
+            detail="Dataset filename must have a .csv, .parquet, or .pq extension.",
+        )
 
     return raw
 
@@ -162,7 +193,7 @@ class DatasetWorkspace:
             filename=file_path.name,
             path=self._public_path(file_path, source=source),
             size_bytes=stat.st_size,
-            row_count=count_csv_rows(file_path),
+            row_count=count_dataset_rows(file_path),
             modified_at=stat.st_mtime,
             readonly=readonly,
             source=source,
@@ -175,7 +206,13 @@ class DatasetWorkspace:
 
         if self.root.is_dir():
             user_files = sorted(
-                (p for p in self.root.glob("*.csv") if p.is_file() and not p.name.startswith(".")),
+                (
+                    p
+                    for p in self.root.iterdir()
+                    if p.is_file()
+                    and not p.name.startswith(".")
+                    and p.suffix.lower() in _SUPPORTED_DATASET_SUFFIXES
+                ),
                 key=lambda x: x.stat().st_mtime,
                 reverse=True,
             )
@@ -220,7 +257,11 @@ class DatasetWorkspace:
         existing_count = 0
         if self.root.is_dir():
             existing_count = sum(
-                1 for p in self.root.glob("*.csv") if p.is_file() and not p.name.startswith(".")
+                1
+                for p in self.root.iterdir()
+                if p.is_file()
+                and not p.name.startswith(".")
+                and p.suffix.lower() in _SUPPORTED_DATASET_SUFFIXES
             )
         if existing_count >= self.max_datasets:
             raise HTTPException(
@@ -248,8 +289,18 @@ class DatasetWorkspace:
         return target
 
     def write_text(self, filename: str, content: str) -> Path:
-        """Write UTF-8 CSV text into the user's writable workspace."""
-        return self.write_bytes(filename, content.encode("utf-8"))
+        """Write UTF-8 CSV text (or serialize to Parquet for ``.parquet``/``.pq`` targets)."""
+        safe_name = sanitize_csv_filename(filename, append_csv=True)
+        if is_parquet_path(safe_name):
+            import io
+
+            from saes.io.csv_reader import CSVReader
+
+            df = CSVReader().read(io.StringIO(content))
+            buf = io.BytesIO()
+            df.to_parquet(buf, engine="pyarrow", index=False)
+            return self.write_bytes(safe_name, buf.getvalue())
+        return self.write_bytes(safe_name, content.encode("utf-8"))
 
     def delete(self, filename: str) -> str:
         """Delete a user dataset, protecting read-only built-in datasets."""
