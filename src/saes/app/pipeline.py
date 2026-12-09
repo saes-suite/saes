@@ -1,15 +1,47 @@
 """Application pipeline orchestrating dataset loading, validation, analysis, and plotting."""
 
+import os
 from dataclasses import dataclass, field
+from pathlib import Path
 from typing import Any
 
 import pandas as pd
 
 from saes.domain.models import Dataset, StatisticalResult, ValidationReport
 from saes.io.csv_reader import CSVReader
+from saes.io.parquet_reader import ParquetReader
 from saes.stats.base import StatisticalTest
 from saes.stats.decision import TestDecisionEngine
 from saes.validation.validator import DatasetValidator
+
+_PARQUET_MAGIC = b"PAR1"
+_PARQUET_SUFFIXES = {".parquet", ".pq"}
+
+
+def _is_parquet_source(source: Any) -> bool:
+    """Detect whether an input path or seekable binary buffer is an Apache Parquet source."""
+    if isinstance(source, (str, os.PathLike)):
+        path = Path(source)
+        if path.suffix.lower() in _PARQUET_SUFFIXES:
+            return True
+        if path.suffix.lower() not in {".csv", ".tsv", ".txt"} and path.is_file():
+            try:
+                with path.open("rb") as handle:
+                    return handle.read(4) == _PARQUET_MAGIC
+            except OSError:
+                return False
+        return False
+
+    if hasattr(source, "read") and hasattr(source, "seek") and hasattr(source, "tell"):
+        try:
+            pos = source.tell()
+            header = source.read(4)
+            source.seek(pos)
+            return isinstance(header, (bytes, bytearray)) and bytes(header) == _PARQUET_MAGIC
+        except Exception:
+            return False
+
+    return False
 
 
 @dataclass
@@ -76,7 +108,7 @@ class AnalysisPipeline:
         """Load CSV data source into a Dataset entity.
 
         Args:
-            source: Path string or file buffer.
+            source: Path string, Path object, or file buffer.
 
         Returns:
             Dataset object.
@@ -84,6 +116,35 @@ class AnalysisPipeline:
         reader = CSVReader()
         df = reader.read(source)
         return Dataset(df=df)
+
+    def load_parquet(self, source: Any) -> Dataset:
+        """Load Apache Parquet data source into a Dataset entity.
+
+        Args:
+            source: Path string, Path object, or binary file buffer.
+
+        Returns:
+            Dataset object.
+        """
+        reader = ParquetReader()
+        df = reader.read(source)
+        return Dataset(df=df)
+
+    def load(self, source: Any) -> Dataset:
+        """Load a CSV or Parquet data source into a Dataset entity with auto-detection.
+
+        Detects Parquet inputs via file extension (``.parquet`` / ``.pq``) or the
+        ``b"PAR1"`` magic header on binary buffers; otherwise falls back to CSV.
+
+        Args:
+            source: Path string, Path object, or file-like buffer.
+
+        Returns:
+            Dataset object.
+        """
+        if _is_parquet_source(source):
+            return self.load_parquet(source)
+        return self.load_csv(source)
 
     def validate(self, dataset: Dataset) -> ValidationReport:
         """Validate dataset schema and structure."""

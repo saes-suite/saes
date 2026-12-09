@@ -16,7 +16,10 @@ SAES (`saes`) requires **Python 3.11 or newer** and keeps its core scientific de
     # Add optional FastAPI REST API server
     pip install "saes[api]"
 
-    # Install everything (Core + Visualization + REST API)
+    # Add Apache Parquet dataset support (PyArrow)
+    pip install "saes[parquet]"
+
+    # Install everything (Core + Visualization + REST API + Parquet)
     pip install "saes[all]"
     ```
 
@@ -25,6 +28,7 @@ SAES (`saes`) requires **Python 3.11 or newer** and keeps its core scientific de
     ```bash
     uv add saes
     uv add "saes[viz]"
+    uv add "saes[parquet]"
     uv add "saes[all]"
     ```
 

@@ -49,7 +49,10 @@ pip install "saes[viz]"
 # With optional FastAPI REST API server (:8060)
 pip install "saes[api]"
 
-# Full installation (viz + api)
+# With Apache Parquet dataset support (PyArrow)
+pip install "saes[parquet]"
+
+# Full installation (viz + api + parquet)
 pip install "saes[all]"
 ```
 
@@ -64,7 +67,7 @@ pip install "saes[all]"
 ```python
 import saes
 
-# 1. Load a bundled benchmark dataset (or pass any CSV path to saes.load("benchmark.csv"))
+# 1. Load a bundled benchmark dataset (or pass any CSV/Parquet path to saes.load("benchmark.parquet"))
 dataset = saes.datasets.load_metaheuristics()
 assert saes.validate(dataset).is_valid
 

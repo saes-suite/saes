@@ -6,7 +6,7 @@ Every capability in the SAES ecosystem is exposed first as a strongly typed Pyth
 
 | Function | Signature / Purpose | Return Type |
 | :--- | :--- | :--- |
-| `saes.load` | `load(source)` — Load CSV filepath or buffer | `Dataset` |
+| `saes.load` | `load(source)` — Load CSV or Apache Parquet filepath or buffer (auto-detected) | `Dataset` |
 | `saes.datasets` | `list_datasets()`, `describe_datasets()`, `load_dataset(name)`, `dataset_path(name)`, `load_metaheuristics()`, `load_zcat_benchmark()`, `load_ml_multidataset()`, `load_continuous_blackbox()`, `load_moo_indicators()`, `load_ml_benchmark()`, `load_continuous_optimization()`, `load_optimization_scores()`, `load_optimization_low_scale()` | `Dataset` / `list` / `Path` |
 | `saes.validate` | `validate(dataset)` — Strict schema & type validation | `ValidationReport` |
 | `saes.inspect_csv` | `inspect_csv(raw_csv)` — Schema, mapping & row-level CSV inspection | `CSVInspectionResult` |

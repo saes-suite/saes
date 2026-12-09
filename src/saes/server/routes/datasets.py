@@ -6,7 +6,6 @@ from typing import Annotated
 from fastapi import APIRouter, File, Form, HTTPException, Query, Response, UploadFile
 
 import saes
-from saes.io.csv_reader import CSVReader
 from saes.server.cache import cached_file_result, get_cached_dataset
 from saes.server.helpers import (
     build_cell_analysis_schemas,
@@ -40,6 +39,7 @@ from saes.server.schemas import (
 from saes.server.storage import (
     DatasetRecord,
     get_workspace,
+    is_parquet_path,
     read_upload_bytes,
 )
 from saes.stats.explorer import export_exploration_table
@@ -107,7 +107,7 @@ def repair_dataset_csv(payload: CSVRepairRequest) -> CSVRepairResponse:
 
 @router.post("/upload", response_model=DatasetItemSchema)
 async def upload_dataset(file: Annotated[UploadFile, File(...)]) -> DatasetItemSchema:
-    """Upload, validate, and save a CSV dataset file into the active workspace."""
+    """Upload, validate, and save a CSV or Parquet dataset file into the active workspace."""
     ws = get_workspace()
     raw_filename = file.filename or "uploaded_benchmark.csv"
     content = await read_upload_bytes(file, max_bytes=ws.max_upload_bytes)
@@ -116,8 +116,8 @@ async def upload_dataset(file: Annotated[UploadFile, File(...)]) -> DatasetItemS
 
     # Strict structural and schema validation before accepting upload
     try:
-        df = CSVReader().read(io.BytesIO(content))
-        report = DatasetValidator().validate(df)
+        dataset = saes.load(io.BytesIO(content))
+        report = DatasetValidator().validate(dataset.df)
         missing_col_errors = [e for e in report.errors if e.issue_type == "MissingColumns"]
         if missing_col_errors:
             error_msgs = "; ".join(e.message for e in missing_col_errors)
@@ -128,7 +128,7 @@ async def upload_dataset(file: Annotated[UploadFile, File(...)]) -> DatasetItemS
     except HTTPException:
         raise
     except Exception as e:
-        raise HTTPException(status_code=400, detail=f"Failed to parse CSV dataset: {e!s}") from e
+        raise HTTPException(status_code=400, detail=f"Failed to parse dataset: {e!s}") from e
 
     target_path = ws.write_bytes(raw_filename, content)
     return _record_to_item(ws.build_record(target_path, readonly=False, source="user"))
@@ -163,7 +163,11 @@ def get_dataset(filename: str) -> DatasetDetailSchema:
     ws = get_workspace()
     file_path, readonly = ws.resolve_read(filename)
     try:
-        content = file_path.read_text(encoding="utf-8", errors="replace")
+        if is_parquet_path(file_path):
+            dataset = get_cached_dataset(file_path)
+            content = dataset.df.to_csv(index=False)
+        else:
+            content = file_path.read_text(encoding="utf-8", errors="replace")
         rec = ws.build_record(
             file_path,
             readonly=readonly,
