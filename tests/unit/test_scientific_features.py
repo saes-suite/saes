@@ -3,6 +3,8 @@
 import io
 import json
 
+import numpy as np
+import pandas as pd
 import pytest
 
 import saes
@@ -102,3 +104,64 @@ def test_reproducibility_artifacts_generation(sample_multi_instance_dataset: sae
     # Validate manifest
     assert repro.manifest.row_count == 18
     assert len(repro.manifest.dataset_checksum_sha256) == 64
+
+
+def test_performance_profiles_continuous_at_zero_and_reference_optima() -> None:
+    """Near-zero and exact-zero minima must be treated continuously without a +1 jump."""
+    rows = [
+        # Sphere: best is exact 0.0; PSO is 1e-6 -> ratio = 1e-6 / 1e-8 = 100
+        {"algorithm": "Best", "instance": "Sphere", "metric": "err", "run_id": 1, "value": 0.0, "maximize": False},
+        {"algorithm": "PSO", "instance": "Sphere", "metric": "err", "run_id": 1, "value": 1e-6, "maximize": False},
+        # Rosenbrock: best is 1e-10 (<= epsilon=1e-8); PSO is 1e-6 -> identical ratio = 100
+        {
+            "algorithm": "Best",
+            "instance": "Rosenbrock",
+            "metric": "err",
+            "run_id": 1,
+            "value": 1e-10,
+            "maximize": False,
+        },
+        {"algorithm": "PSO", "instance": "Rosenbrock", "metric": "err", "run_id": 1, "value": 1e-6, "maximize": False},
+    ]
+    ds = saes.Dataset(df=pd.DataFrame(rows))
+    res = saes.compute_performance_profiles(ds, metric="err", epsilon=1e-8, max_tau=200.0)
+    pso_curve = next(c for c in res.curves if c.algorithm == "PSO")
+    best_curve = next(c for c in res.curves if c.algorithm == "Best")
+
+    assert best_curve.efficiency == pytest.approx(1.0)
+    # PSO must NOT get efficiency == 0.5 from an artificial +1 shift on Sphere
+    assert pso_curve.efficiency == pytest.approx(0.0)
+    assert pso_curve.robustness == pytest.approx(1.0)
+    assert res.epsilon == pytest.approx(1e-8)
+    assert res.max_tau == pytest.approx(200.0)
+
+    # Known reference optima support
+    res_opt = saes.compute_performance_profiles(
+        ds,
+        metric="err",
+        epsilon=1e-8,
+        reference_optima={"Sphere": 0.0, "Rosenbrock": 0.0},
+        max_tau=200.0,
+    )
+    pso_opt = next(c for c in res_opt.curves if c.algorithm == "PSO")
+    assert pso_opt.efficiency == pytest.approx(0.0)
+    assert pso_opt.robustness == pytest.approx(1.0)
+
+
+def test_correlated_paired_tost_nadeau_bengio() -> None:
+    """Correlated paired TOST with rho=1/10 inflates SE via Nadeau-Bengio correction."""
+    rng = np.random.default_rng(7)
+    x1 = 0.85 + rng.normal(0.0, 0.004, size=30)
+    x2 = x1 + rng.normal(0.001, 0.003, size=30)
+
+    uncorr = saes.tost(x1, x2, low_eqbound=0.01, paired=True, rho=0.0)
+    corr = saes.tost(x1, x2, low_eqbound=0.01, paired=True, rho=1.0 / 10.0)
+
+    assert uncorr.rho == pytest.approx(0.0)
+    assert corr.rho == pytest.approx(0.1)
+    assert "Correlated" in corr.test_name
+    assert corr.p_value > uncorr.p_value
+    assert (corr.ci_upper - corr.ci_lower) > (uncorr.ci_upper - uncorr.ci_lower)
+
+    with pytest.raises(saes.StatisticalAnalysisError):
+        saes.tost(x1, x2, low_eqbound=0.01, paired=False, rho=0.1)

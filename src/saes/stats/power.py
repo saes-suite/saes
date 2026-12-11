@@ -116,6 +116,7 @@ def tost_equivalence_test(
     alpha: float = 0.05,
     paired: bool = False,
     equal_var: bool = False,
+    rho: float | None = None,
     group_1: str = "Algorithm A",
     group_2: str = "Algorithm B",
 ) -> TOSTResult:
@@ -126,6 +127,10 @@ def tost_equivalence_test(
     Practical equivalence is declared at level `alpha` iff max(p_lower, p_upper) < alpha
     (equivalently, the (1 - 2*alpha) CI lies strictly inside [low_eqbound, high_eqbound]).
 
+    When ``paired=True`` and ``rho`` is supplied (e.g., ``rho = 1/10`` for repeated 10-fold
+    cross-validation), the standard error applies the Nadeau & Bengio (2003) correlation
+    correction ``SE = sqrt((1/n + rho/(1 - rho)) * s_d^2)``.
+
     Args:
         x1: First group observations.
         x2: Second group observations.
@@ -134,6 +139,9 @@ def tost_equivalence_test(
         alpha: Equivalence significance level (default 0.05 -> 90% CI).
         paired: Whether observations are explicitly paired.
         equal_var: If False (default), uses Welch-Satterthwaite degrees of freedom when unpaired.
+        rho: Optional Nadeau & Bengio (2003) correlation factor in [0, 1) for paired CV splits
+            (``rho = n_test / (n_train + n_test) = 1/k``, e.g., ``1/10`` for 10-fold CV).
+            Ignored when ``paired=False`` unless > 0, which raises an error.
         group_1: Label for group 1.
         group_2: Label for group 2.
     """
@@ -148,6 +156,12 @@ def tost_equivalence_test(
     if lo_b >= hi_b:
         raise StatisticalAnalysisError(f"low_eqbound ({lo_b}) must be strictly less than high_eqbound ({hi_b}).")
 
+    rho_eff = 0.0 if rho is None else float(rho)
+    if not (0.0 <= rho_eff < 1.0):
+        raise StatisticalAnalysisError(f"Correlation parameter rho must lie in [0, 1), got {rho_eff}.")
+    if rho_eff > 0.0 and not paired:
+        raise StatisticalAnalysisError("Correlation parameter rho > 0 requires paired=True.")
+
     if paired:
         mask = ~(np.isnan(c1) | np.isnan(c2))
         c1, c2 = c1[mask], c2[mask]
@@ -156,10 +170,10 @@ def tost_equivalence_test(
         diffs = c1 - c2
         n = len(diffs)
         mean_diff = float(np.mean(diffs))
-        sd_diff = float(np.std(diffs, ddof=1))
-        se = sd_diff / math.sqrt(n)
+        var_diff = float(np.var(diffs, ddof=1))
+        se = math.sqrt((1.0 / float(n) + rho_eff / (1.0 - rho_eff)) * var_diff)
         df = float(n - 1)
-        test_name = "Paired TOST Equivalence Test"
+        test_name = "Correlated Paired TOST Equivalence Test" if rho_eff > 0.0 else "Paired TOST Equivalence Test"
     else:
         c1 = c1[~np.isnan(c1)]
         c2 = c2[~np.isnan(c2)]
@@ -226,6 +240,7 @@ def tost_equivalence_test(
         ci_lower=ci_low,
         ci_upper=ci_high,
         paired=paired,
+        rho=rho_eff,
         interpretation=interp,
     )
 

@@ -23,6 +23,14 @@ authors:
     given-names: Antonio J.
     affiliation: "University of Málaga"
     orcid: "https://orcid.org/0000-0001-5580-0484"
+  - family-names: Barba-González
+    given-names: Cristóbal
+    affiliation: "University of Málaga"
+    orcid: "https://orcid.org/0000-0002-8764-5076"
+  - family-names: García-Nieto
+    given-names: José
+    affiliation: "University of Málaga"
+    orcid: "https://orcid.org/0000-0003-2985-3480"
 repository-code: "https://github.com/saes-suite/saes"
 repository-artifact: "https://pypi.org/project/SAES/"
 url: "https://saes-suite.github.io/saes/"

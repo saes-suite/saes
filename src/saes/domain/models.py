@@ -248,6 +248,7 @@ class TOSTResult(BaseModel):
     ci_lower: float  # (1 - 2*alpha) equivalence CI lower bound
     ci_upper: float  # (1 - 2*alpha) equivalence CI upper bound
     paired: bool = False
+    rho: float = 0.0
     interpretation: str = ""
 
     def summary(self) -> str:
@@ -974,6 +975,8 @@ class PerformanceProfilesResult(BaseModel):
     metric: str
     maximize: bool
     alpha: float
+    epsilon: float = 1e-8
+    max_tau: float = 10.0
     tau_values: list[float] = Field(default_factory=list)
     curves: list[AlgorithmProfileCurve] = Field(default_factory=list)
     wtl_matrix: list[list[WinTieLossCell]] = Field(default_factory=list)

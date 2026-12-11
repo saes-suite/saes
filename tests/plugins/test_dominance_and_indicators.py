@@ -111,3 +111,15 @@ def test_to_indicators_dataset_produces_valid_saes_dataset() -> None:
     cov_rep = compute_coverage_and_representatives(coll, instance="ZDT1")
     assert len(cov_rep.representative_runs) == 4
     assert len(cov_rep.coverage_matrix) == 16
+
+    # Verify mean_hv and mean_igd_plus in coverage match to_indicators_dataset() exactly
+    for rep in cov_rep.representative_runs:
+        hv_ds = ds.df[
+            (ds.df["instance"] == "ZDT1") & (ds.df["algorithm"] == rep.algorithm) & (ds.df["metric"] == "HV")
+        ]["value"].mean()
+        igdp_ds = ds.df[
+            (ds.df["instance"] == "ZDT1") & (ds.df["algorithm"] == rep.algorithm) & (ds.df["metric"] == "IGD+")
+        ]["value"].mean()
+        assert rep.mean_hv is not None
+        assert rep.mean_hv == pytest.approx(float(hv_ds), rel=1e-6, abs=1e-6)
+        assert rep.mean_igd_plus == pytest.approx(float(igdp_ds), rel=1e-6, abs=1e-6)

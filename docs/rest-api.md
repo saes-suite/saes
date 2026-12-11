@@ -35,8 +35,8 @@ saes-api
 # Run Games-Howell post-hoc test on stored dataset
 curl "http://127.0.0.1:8060/api/v1/datasets/metaheuristics_benchmark.csv/posthoc?metric=HV&instance=DTLZ2&method=games_howell&alpha=0.05"
 
-# Compute Bayesian Correlated t-test for 10-fold CV (rho = 1/9)
-curl "http://127.0.0.1:8060/api/v1/datasets/ml_classification_cv.csv/bayesian/correlated-ttest?metric=accuracy&algo_a=RandomForest&algo_b=SVM&rope=0.01&rho=0.111111"
+# Compute Bayesian Correlated t-test for 10-fold CV (rho = 1/10, so rho/(1-rho) = 1/9)
+curl "http://127.0.0.1:8060/api/v1/datasets/ml_classification_cv.csv/bayesian/correlated-ttest?metric=accuracy&algo_a=RandomForest&algo_b=SVM&rope=0.01&rho=0.1"
 ```
 
 ## Public Multi-User Web Production Mode (Opt-In)

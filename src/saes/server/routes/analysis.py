@@ -306,6 +306,7 @@ async def compute_profiles_endpoint(
     max_tau: Annotated[float | None, Form()] = None,
     paired: Annotated[bool, Form()] = False,
     posthoc_correction: Annotated[str, Form()] = "holm",
+    epsilon: Annotated[float, Form()] = 1e-8,
 ) -> PerformanceProfilesResponse:
     """Compute Dolan-Moré performance profiles and multiplicity-adjusted Win/Tie/Loss meta-ranking."""
     content = await read_upload_bytes(file)
@@ -318,6 +319,7 @@ async def compute_profiles_endpoint(
             max_tau=max_tau,
             paired=paired,
             posthoc_correction=posthoc_correction,
+            epsilon=epsilon,
         )
     except Exception as e:
         raise HTTPException(status_code=400, detail=f"Performance profile error: {e!s}") from e
@@ -388,6 +390,7 @@ async def compute_tost_csv(
     alpha: Annotated[float, Form()] = 0.05,
     paired: Annotated[bool, Form()] = False,
     equal_var: Annotated[bool, Form()] = False,
+    rho: Annotated[float | None, Form()] = None,
 ) -> TOSTResponse:
     """Run Two One-Sided Tests (TOST) for statistical equivalence on uploaded CSV."""
     content = await read_upload_bytes(file)
@@ -405,6 +408,7 @@ async def compute_tost_csv(
             alpha=alpha,
             paired=paired,
             equal_var=equal_var,
+            rho=rho,
         )
     except Exception as e:
         raise HTTPException(status_code=400, detail=f"TOST equivalence error: {e!s}") from e

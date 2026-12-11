@@ -285,6 +285,7 @@ def run_tost_for_dataset(
     alpha: float = 0.05,
     paired: bool = False,
     equal_var: bool = False,
+    rho: float | None = None,
 ) -> TOSTResult:
     """Run TOST statistical equivalence test between two algorithms in a Dataset."""
     effective_paired = paired or (scope.strip().lower() == "all-instances")
@@ -305,6 +306,7 @@ def run_tost_for_dataset(
         alpha=alpha,
         paired=effective_paired,
         equal_var=equal_var,
+        rho=rho,
         group_1=name_a,
         group_2=name_b,
     )

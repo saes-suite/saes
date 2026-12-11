@@ -127,3 +127,17 @@ See [`examples/README.md`](examples/README.md) for details on the bundled reprod
 - `saes.server`: Optional typed FastAPI REST backend (`:8060`) powering `saes-ui` and `saes-ai`.
 - `examples/`: Reproducible case studies, walkthrough Jupyter notebook, and headless verification script (`examples/smoke_test.sh`).
 - `docs/` & `mkdocs.yml`: Material for MkDocs documentation site auto-published to [GitHub Pages](https://saes-suite.github.io/saes/) on every release PR merge to `main`.
+
+---
+
+## 📦 Bundled Benchmark Datasets & Provenance
+
+All curated datasets shipped under `saes.data` (accessible via `saes.datasets.load_*()`) are packaged directly in PyPI wheels for offline reproducibility:
+
+| Loader | Scope & Design | Provenance |
+|---|---|---|
+| `load_metaheuristics()` | 7 MOO algorithms (`AutoMOPSOD`, `AutoMOPSOH`, `AutoMOPSOW`, `AutoMOPSOZ`, `NSGAII`, `OMOPSO`, `SMPSO`) × 12 ZDT/DTLZ problems × 7 indicators × 25 runs (14,700 rows) | Empirical jMetal / AutoMOPSO benchmark runs (Zitzler et al. 2000 ZDT; Deb et al. 2005 DTLZ; Nebro et al. 2009 SMPSO; Sierra & Coello 2005 OMOPSO; Deb et al. 2002 NSGA-II; Nebro et al. 2024 AutoMOPSO). |
+| `load_zcat_benchmark()` | 5 MOEAs (`MOEAD`, `MOEADDE`, `NSGAII`, `NSGAIIDE`, `SMPSO`) × 20 ZCAT problems (`ZCAT1`–`ZCAT20`) × 4 indicators × 30 runs (12,000 rows) | Multi-objective evolutionary runs on the ZCAT test suite (Zapotecas-Martínez et al. 2023). |
+| `load_ml_multidataset()` | 6 `scikit-learn` classifiers × 15 UCI/OpenML/NASA classification datasets × 3 metrics × 30 paired 3×10-fold CV splits (8,100 rows) | Generated deterministically with `scikit-learn` default pipelines on public UCI/OpenML/NASA datasets. |
+| `load_continuous_blackbox()` | 6 derivative-free optimizers (`DE`, `DualAnnealing`, `ES_10_20`, `NelderMeadRestarts`, `PSO`, `PowellRestarts`) × 15 shifted 10D continuous functions × 2 metrics × 30 runs under a 2,000-evaluation budget (5,400 rows) | Generated deterministically using SciPy and standard metaheuristic implementations on 15 classical 10D shifted benchmark functions with known global optima ($f^* = 0$ after shift). |
+| `saes.plugins.pareto.load_demo_suite()` | 4 MOEAs (`MOEA/D`, `NSGA-II`, `SMPSO`, `SPEA2`) × 4 problems (`ZDT1`, `ZDT2`, `ZDT3`, `DTLZ2`) × 12 runs of raw Pareto fronts | Curated reference and approximation fronts packaged in `saes.plugins.pareto` for offline EAF, dominance, and indicator workflows. Indicators (`HV`, `IGD+`, etc.) are computed in `[0, 1]^m` normalized objective space with HV reference point `1.1` per objective. |

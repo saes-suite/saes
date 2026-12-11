@@ -28,7 +28,8 @@ class BayesianCorrelatedTTest:
 
     Models paired performance differences z_i = x_{A,i} - x_{B,i} (or reversed when minimizing)
     from repeated k-fold cross-validation or correlated runs with correlation factor rho
-    (typically rho = n_test / n_train, e.g., 1/9 for 10-fold CV; default 1/n for standard paired t).
+    (rho = n_test / (n_train + n_test) = 1/k, e.g., 1/10 for 10-fold CV so that
+    rho / (1 - rho) = 1/9 = n_test / n_train; default None -> 0.0 for uncorrelated paired t).
     """
 
     def run(
@@ -172,8 +173,9 @@ class BayesianPlackettLuceTest:
     """Bayesian Plackett-Luce multi-algorithm ranking model (Calvo et al. 2018).
 
     Estimates posterior distributions over Plackett-Luce skill/worth parameters w = (w_1, ..., w_k)
-    via Bayesian bootstrap over observed instance rankings combined with Hunter (2004) MM estimation,
-    yielding coherent posterior winning probabilities P(algorithm j is best) and expected ranks.
+    via Dirichlet-weighted Bayesian bootstrap over observed instance rankings combined with
+    Hunter (2004) MM estimation, yielding posterior mean worth weights E[w_j | data]
+    (representing the Plackett-Luce probability of ranking first on a new draw) and expected ranks.
     """
 
     def run(

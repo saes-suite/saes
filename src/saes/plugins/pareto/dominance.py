@@ -185,13 +185,13 @@ def compute_coverage_and_representatives(
         pseudo = compute_accumulated_front(inst_fronts)
         ref_arr = pseudo.to_array()
 
-    # Common HV reference point (nadir + 10% span in minimization space, then mapped back)
+    # Consistent per-instance normalization to [0, 1]^m with HV reference point at 1.1
+    # (matches compute_indicators_dataset / FrontCollection.to_indicators_dataset exactly)
     all_arrays = [f.to_array() for f in inst_fronts if f.n_points > 0] + [ref_arr]
     ideal_min, nadir_min = compute_ideal_nadir(all_arrays, minimize=minimize)
     span = np.where((nadir_min - ideal_min) > 1e-12, nadir_min - ideal_min, 1.0)
-    hv_ref_min = nadir_min + 0.1 * span
-    signs = np.array([1.0 if m else -1.0 for m in minimize], dtype=np.float64)
-    hv_ref_orig = hv_ref_min * signs
+    ref_norm = (to_minimization_space(ref_arr, minimize) - ideal_min) / span
+    hv_ref_norm = np.full(n_obj, 1.1, dtype=np.float64)
 
     # 1. Pairwise C(A, B) coverage matrix across runs
     coverage_cells: list[CoverageCell] = []
@@ -224,10 +224,11 @@ def compute_coverage_and_representatives(
         hv_scores: list[float] = []
         for f in runs:
             arr = f.to_array()
-            igd_p = compute_igd_plus(arr, ref_arr, minimize=minimize)
+            arr_norm = (to_minimization_space(arr, minimize) - ideal_min) / span if arr.shape[0] > 0 else arr
+            igd_p = compute_igd_plus(arr_norm, ref_norm, minimize=None)
             scored.append((f.run_id, igd_p))
             if n_obj in (2, 3):
-                hv_scores.append(compute_hypervolume(arr, hv_ref_orig, minimize=minimize))
+                hv_scores.append(compute_hypervolume(arr_norm, hv_ref_norm, minimize=None))
 
         scored.sort(key=lambda item: (item[1], item[0]))
         best_id, best_val = scored[0]
