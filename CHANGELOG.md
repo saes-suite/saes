@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [Released]
+
+## [2.6.1] — 2026-12-11 (@rorro6787)
+
 ### Added
 
 - Added optional `rho` (Nadeau & Bengio 2003 correlation correction factor) to `saes.tost()`, `saes.statistics.tost()`, `tost_equivalence_test()`, `TOSTResult`, and the `/tost` REST endpoints for correlated paired cross-validation equivalence testing.
@@ -19,8 +23,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Fixed hypervolume and IGD+ scale inconsistency in `saes.plugins.pareto.dominance.compute_coverage_and_representatives`, which now normalizes objective values to `[0, 1]^m` with reference point `1.1` identically to `FrontCollection.to_indicators_dataset()`.
 - Corrected the `BayesianCorrelatedTTest` and `explorer` documentation of the Nadeau & Bengio correlation parameter `rho`: with posterior variance `(1/n + rho/(1 - rho)) * s^2`, `rho = n_test / (n_train + n_test) = 1/k` (e.g., `1/10` for 10-fold CV, yielding `rho/(1 - rho) = 1/9`).
 - Clarified `BayesianPlackettLuceTest` docstring to note that worth parameters are posterior means estimated via Dirichlet-weighted Bayesian bootstrap.
-
-## [Released]
 
 ## [2.6.0] — 2026-12-09 (@rorro6787)
 
