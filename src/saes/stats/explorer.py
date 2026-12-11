@@ -781,7 +781,8 @@ class DataExplorerEngine:
                         suitability_score=bct_score,
                         rationale=(
                             "Exact analytical Student-t posterior with Nadeau & Bengio correlation correction ρ "
-                            "(e.g., ρ = 1/9 for 10-fold CV) preventing overconfident inference on overlapping splits."
+                            "(e.g., ρ = 1/10 for 10-fold CV, yielding ρ/(1−ρ) = 1/9) preventing overconfident "
+                            "inference on overlapping splits."
                         ),
                         when_to_use="Comparing two models evaluated on matched k-fold cross-validation splits.",
                         assumptions_satisfied=[

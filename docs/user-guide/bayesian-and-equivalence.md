@@ -51,7 +51,7 @@ print(pl.to_dataframe())
 
 ## 3. Bayesian Correlated $t$-Test (Cross-Validation)
 
-In $k$-fold or repeated $k$-fold cross-validation, training sets overlap, inducing positive correlation $\rho \approx n_{\text{test}} / n_{\text{train}}$ among fold differences (**Nadeau & Bengio 2003**; **Benavoli et al. 2017**). `saes.statistics.bayesian_correlated_ttest` computes the exact analytical Student-$t$ posterior density (`curve_x`, `curve_y`) and exact ROPE probabilities:
+In $k$-fold or repeated $k$-fold cross-validation, training sets overlap, inducing positive correlation $\rho = n_{\text{test}} / (n_{\text{train}} + n_{\text{test}}) = 1/k$ (so $\rho / (1 - \rho) = n_{\text{test}} / n_{\text{train}} = 1/(k-1)$) among fold differences (**Nadeau & Bengio 2003**; **Benavoli et al. 2017**). `saes.statistics.bayesian_correlated_ttest` computes the exact analytical Student-$t$ posterior density (`curve_x`, `curve_y`) and exact ROPE probabilities:
 
 ```python
 bct = saes.statistics.bayesian_correlated_ttest(
@@ -59,7 +59,7 @@ bct = saes.statistics.bayesian_correlated_ttest(
     algo_a="RandomForest",
     algo_b="SVM",
     rope=0.01,
-    rho=1.0 / 9.0,  # 10-fold CV correlation correction
+    rho=1.0 / 10.0,  # 10-fold CV correlation correction (rho/(1-rho) = 1/9)
 )
 print(bct.summary())
 ```

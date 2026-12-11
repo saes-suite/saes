@@ -18,9 +18,9 @@ Every capability in the SAES ecosystem is exposed first as a strongly typed Pyth
 | `saes.export_table` | `export_table(table_result, export_format="latex", ...)` | `bytes` |
 | `saes.plot` | `plot(dataset, plot_type="boxplot", metric=None, instance=None, interactive=False, **kwargs)` | `Figure` |
 | `saes.export_plot` | `export_plot(dataset, plot_type="boxplot", ..., export_format="png", dpi=300)` | `tuple[bytes, str, str]` |
-| `saes.profiles` | `profiles(dataset, metric=None, alpha=0.05, max_tau=None, num_tau_points=60, paired=False, posthoc_correction="holm")` | `PerformanceProfilesResult` |
+| `saes.profiles` | `profiles(dataset, metric=None, alpha=0.05, max_tau=None, num_tau_points=60, paired=False, posthoc_correction="holm", epsilon=1e-8, reference_optima=None)` | `PerformanceProfilesResult` |
 | `saes.power` | `power(dataset, metric=None, alpha=0.05, target_power=0.80, target_effect_size=0.50, paired=False)` | `PowerAnalysisResult` |
-| `saes.tost` | `tost(x1, x2, low_eqbound, high_eqbound=None, alpha=0.05, paired=False, equal_var=False, ...)` | `TOSTResult` |
+| `saes.tost` | `tost(x1, x2, low_eqbound, high_eqbound=None, alpha=0.05, paired=False, equal_var=False, rho=None, ...)` | `TOSTResult` |
 | `saes.compute_minimum_detectable_effect` | `compute_minimum_detectable_effect(n, target_power=0.80, alpha=0.05, paired=False)` | `float` |
 | `saes.reproducibility` | `reproducibility(dataset, metric=None, alpha=0.05, filename="dataset.csv", raw_csv=None)` | `ReproducibilityResult` |
 
@@ -70,7 +70,7 @@ Every capability in the SAES ecosystem is exposed first as a strongly typed Pyth
 
 ### Power, Sensitivity (MDES) & Equivalence (TOST)
 - `minimum_detectable_effect(n, target_power=0.80, alpha=0.05, paired=False) -> float`
-- `tost(x1, x2, low_eqbound, high_eqbound=None, alpha=0.05, paired=False, equal_var=False, ...) -> TOSTResult`
+- `tost(x1, x2, low_eqbound, high_eqbound=None, alpha=0.05, paired=False, equal_var=False, rho=None, ...) -> TOSTResult`
 
 ### Extensibility & Python Plugins (`saes.plugins` / `saes.PluginRegistry`)
 - `saes.plugins.discover(force=False) -> list[PluginManifest]` — Discover installed `entry_points` (`saes.tests`, `saes.renderers`, `saes.plotters`, `saes.plugins`).

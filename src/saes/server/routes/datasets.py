@@ -800,6 +800,7 @@ def get_dataset_profiles(
     max_tau: Annotated[float | None, Query()] = None,
     paired: Annotated[bool, Query()] = False,
     posthoc_correction: Annotated[str, Query()] = "holm",
+    epsilon: Annotated[float, Query()] = 1e-8,
 ) -> PerformanceProfilesResponse:
     """Compute Dolan-Moré performance profiles and multiplicity-adjusted Win/Tie/Loss matrix."""
     file_path = _resolve_readable_dataset(filename)
@@ -814,6 +815,7 @@ def get_dataset_profiles(
                 "max_tau": max_tau,
                 "paired": paired,
                 "posthoc_correction": posthoc_correction,
+                "epsilon": epsilon,
             },
             lambda: saes.compute_performance_profiles(
                 dataset=get_cached_dataset(file_path),
@@ -822,6 +824,7 @@ def get_dataset_profiles(
                 max_tau=max_tau,
                 paired=paired,
                 posthoc_correction=posthoc_correction,
+                epsilon=epsilon,
             ),
         )
     except Exception as e:
@@ -919,6 +922,7 @@ def get_dataset_tost(
     alpha: Annotated[float, Query()] = 0.05,
     paired: Annotated[bool, Query()] = False,
     equal_var: Annotated[bool, Query()] = False,
+    rho: Annotated[float | None, Query()] = None,
 ) -> TOSTResponse:
     """Run Two One-Sided Tests (TOST) for statistical equivalence on a stored dataset."""
     file_path = _resolve_readable_dataset(filename)
@@ -938,6 +942,7 @@ def get_dataset_tost(
                 "alpha": alpha,
                 "paired": paired,
                 "equal_var": equal_var,
+                "rho": rho,
             },
             lambda: run_tost_for_dataset(
                 dataset=get_cached_dataset(file_path),
@@ -951,6 +956,7 @@ def get_dataset_tost(
                 alpha=alpha,
                 paired=paired,
                 equal_var=equal_var,
+                rho=rho,
             ),
         )
     except Exception as e:

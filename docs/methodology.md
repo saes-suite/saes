@@ -67,7 +67,7 @@ Dedicated post-hoc test procedures returning `PostHocResult`:
 
 Following Benavoli et al. (2017) and Calvo et al. (2018):
 
-- **Bayesian Correlated $t$-Test** (`saes.statistics.bayesian_correlated_ttest`): Exact analytical Student-$t$ posterior with Nadeau & Bengio (2003) variance inflation $\sigma^2_{\text{post}} = \left(\frac{1}{n} + \frac{\rho}{1 - \rho}\right) s^2$ for repeated $k$-fold cross-validation.
+- **Bayesian Correlated $t$-Test** (`saes.statistics.bayesian_correlated_ttest`): Exact analytical Student-$t$ posterior with Nadeau & Bengio (2003) variance inflation $\sigma^2_{\text{post}} = \left(\frac{1}{n} + \frac{\rho}{1 - \rho}\right) s^2$ for repeated $k$-fold cross-validation, where $\rho = n_{\text{test}} / (n_{\text{train}} + n_{\text{test}}) = 1/k$ (e.g., $\rho = 1/10$ for 10-fold CV so $\rho / (1 - \rho) = 1/9$).
 - **Bayesian Sign Test & Bayesian Signed-Rank Test** (`saes.statistics.bayesian_sign`, `bayesian_signed_rank`, `bayesian_ranking`): Exact Dirichlet Process prior $\mathrm{DP}(s, \delta_0)$ with single pseudo-observation $z_0 = 0$ and weight `prior_strength` $s$ (default `1.0`), exact unit weight per observed block (no sample-size truncation), and support for both exact absolute ROPE (`rope` in metric units) and relative ROPE (`rope_percent`).
 - **Bayesian Plackett–Luce Ranking Model** (`saes.statistics.bayesian_plackett_luce`): Multi-algorithm posterior worth parameters $w = (w_1, \dots, w_k)$, winning probabilities $P(\text{best})$, and 95% credible rank intervals estimated via Hunter (2004) MM updates under a Dirichlet Bayesian bootstrap (Calvo et al. 2018).
 
@@ -77,11 +77,11 @@ Because observed ("post-hoc") power is a 1-to-1 transformation of the observed p
 
 1. **A priori sample size planning** (`estimate_required_sample_size`, exact noncentral-$t$ + Hodges–Lehmann A.R.E. = 0.864 bound).
 2. **Minimum Detectable Effect Size (MDES)** (`saes.statistics.minimum_detectable_effect` & `PowerAnalysisResult.sensitivity_audit`), solving $\mathrm{Power}(n, d, \alpha) = 1 - \beta$ via Brent root-finding.
-3. **Two One-Sided Tests of Equivalence (TOST)** (`saes.tost` / `saes.statistics.tost`, Schuirmann 1987; Lakens 2017), declaring statistical equivalence at level $\alpha$ iff $\max(p_{\text{lower}}, p_{\text{upper}}) < \alpha$ (equivalently, the $(1 - 2\alpha)$ confidence interval lies strictly inside $[\Delta_L, \Delta_U]$).
+3. **Two One-Sided Tests of Equivalence (TOST)** (`saes.tost` / `saes.statistics.tost`, Schuirmann 1987; Lakens 2017), declaring statistical equivalence at level $\alpha$ iff $\max(p_{\text{lower}}, p_{\text{upper}}) < \alpha$ (equivalently, the $(1 - 2\alpha)$ confidence interval lies strictly inside $[\Delta_L, \Delta_U]$), with optional Nadeau & Bengio (2003) correlation parameter `rho` for paired cross-validation splits.
 
 ## 8. Performance Profiles & Meta-Benchmarking
 
-`saes.profiles` computes Dolan & Moré (2002) performance ratios $r_{p, s}$ (using per-instance medians across runs), cumulative profiles $\rho_s(\tau)$, efficiency $\rho_s(1)$, robustness $\rho_s(\tau_{\max})$, AUC, and multiplicity-adjusted Win/Tie/Loss + Copeland rankings oriented strictly via $A_{12}$ / medians.
+`saes.profiles` computes Dolan & Moré (2002) performance ratios $r_{p, s}$ (using per-instance medians across runs, a consistent positive floor `epsilon=1e-8`, and optional known optima `reference_optima`), cumulative profiles $\rho_s(\tau)$, efficiency $\rho_s(1)$, robustness $\rho_s(\tau_{\max})$ (default $\tau_{\max} \le 10$), AUC, and multiplicity-adjusted Win/Tie/Loss + Copeland rankings oriented strictly via $A_{12}$ / medians.
 
 ## References
 

@@ -29,7 +29,7 @@ print(report.to_dataframe()[["instance", "metric", "test_name", "p_value", "effe
 
 ## 2. Bayesian Correlated $t$-Test for Repeated $k$-Fold Cross-Validation
 
-Standard paired $t$-tests underestimate variance across overlapping $k$-fold CV training sets. Use `saes.statistics.bayesian_correlated_ttest` with $\rho = n_{\text{test}} / n_{\text{train}}$ (e.g., $\rho = 1/9$ for 10-fold CV) and a practical ROPE of $\pm 0.01$ accuracy points:
+Standard paired $t$-tests underestimate variance across overlapping $k$-fold CV training sets. Use `saes.statistics.bayesian_correlated_ttest` with $\rho = n_{\text{test}} / (n_{\text{train}} + n_{\text{test}}) = 1/k$ (e.g., $\rho = 1/10$ for 10-fold CV, yielding $\rho / (1 - \rho) = 1/9$) and a practical ROPE of $\pm 0.01$ accuracy points:
 
 ```python
 cell = ds.get_cell("Iris (Fisher, 1936)", "accuracy")
@@ -41,7 +41,7 @@ bct = saes.statistics.bayesian_correlated_ttest(
     algo_a="RandomForest",
     algo_b="SVM",
     rope=0.01,
-    rho=1.0 / 9.0,
+    rho=1.0 / 10.0,
     maximize=True,
 )
 print(bct.summary())
@@ -64,13 +64,14 @@ mdes_10folds = saes.statistics.minimum_detectable_effect(
 )
 print(f"Minimum Detectable Effect Size (n={len(piv)}, paired): d_z = {mdes_10folds:.3f}")
 
-# Formal TOST equivalence test within +/- 0.02 accuracy points (Schuirmann 1987; Lakens 2017)
+# Formal correlated TOST equivalence test within +/- 0.01 accuracy points (rho = 1/10 for 10-fold CV)
 eq = saes.tost(
     piv["RandomForest"].to_numpy(dtype=float),
     piv["SVM"].to_numpy(dtype=float),
-    low_eqbound=0.02,
+    low_eqbound=0.01,
     alpha=0.05,
     paired=True,
+    rho=1.0 / 10.0,
     group_1="RandomForest",
     group_2="SVM",
 )

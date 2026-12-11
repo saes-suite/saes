@@ -378,6 +378,8 @@ def profiles(
     num_tau_points: int = 60,
     paired: bool = False,
     posthoc_correction: str = "holm",
+    epsilon: float = 1e-8,
+    reference_optima: dict[str, float] | None = None,
 ) -> PerformanceProfilesResult:
     """Compute Dolan-Moré performance profiles and global Win/Tie/Loss meta-ranking."""
     return compute_performance_profiles(
@@ -388,6 +390,8 @@ def profiles(
         num_tau_points=num_tau_points,
         paired=paired,
         posthoc_correction=posthoc_correction,
+        epsilon=epsilon,
+        reference_optima=reference_optima,
     )
 
 
@@ -418,6 +422,7 @@ def tost(
     alpha: float = 0.05,
     paired: bool = False,
     equal_var: bool = False,
+    rho: float | None = None,
     group_1: str = "Algorithm A",
     group_2: str = "Algorithm B",
 ) -> TOSTResult:
@@ -430,6 +435,7 @@ def tost(
         alpha=alpha,
         paired=paired,
         equal_var=equal_var,
+        rho=rho,
         group_1=group_1,
         group_2=group_2,
     )
@@ -910,6 +916,7 @@ class StatisticsNamespace:
         alpha: float = 0.05,
         paired: bool = False,
         equal_var: bool = False,
+        rho: float | None = None,
         group_1: str = "Algorithm A",
         group_2: str = "Algorithm B",
     ) -> TOSTResult:
@@ -922,6 +929,7 @@ class StatisticsNamespace:
             alpha=alpha,
             paired=paired,
             equal_var=equal_var,
+            rho=rho,
             group_1=group_1,
             group_2=group_2,
         )
