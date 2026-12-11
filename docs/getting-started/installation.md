@@ -33,7 +33,7 @@ SAES (`saes`) requires **Python 3.11 or newer** and keeps its core scientific de
     ```
 
 !!! note "Upgrading from SAES v1 (`1.x`)"
-    Version **2.0.0** consolidates the rewritten statistical suite under the canonical `saes` PyPI package (`pip install saes`, `import saes`). Legacy v1 workflows can continue using the previous series by pinning `pip install "SAES<2"`.
+    Version **2.0.0** consolidates the rewritten statistical suite under the canonical `saes` PyPI package (`pip install saes`, `import saes`). Legacy v1 workflows can continue using the previous series by pinning `pip install "SAES<2"` and consulting the [SAES v1.x Legacy Documentation](https://saes-suite.github.io/saes-legacy/).
 
 ## Optional Dependency Extras
 

@@ -10,6 +10,7 @@
   <a href="https://pypi.org/project/saes/"><img src="https://img.shields.io/pypi/pyversions/saes" alt="Python versions" /></a>
   <a href="https://github.com/saes-suite/saes/blob/main/LICENSE"><img src="https://img.shields.io/badge/license-GPLv3-blue.svg" alt="License: GPLv3" /></a>
   <a href="https://saes-suite.github.io/saes/"><img src="https://img.shields.io/badge/docs-GitHub%20Pages-teal.svg" alt="Documentation" /></a>
+  <a href="https://khaos.uma.es/saes/"><img src="https://img.shields.io/badge/web%20app-SAES%20Studio-6366f1.svg" alt="Web App" /></a>
   <a href="https://doi.org/10.5281/zenodo.15683419"><img src="https://zenodo.org/badge/DOI/10.5281/zenodo.15683419.svg" alt="DOI" /></a>
 </p>
 
@@ -18,7 +19,7 @@
 </p>
 
 <p align="center">
-  <a href="https://saes-suite.github.io/saes/"><strong>📚 Documentation (GitHub Pages)</strong></a> ·
+  <a href="https://khaos.uma.es/saes/"><strong>🌐 Live Web App</strong></a> ·
   <a href="https://saes-suite.github.io/saes/getting-started/quickstart/"><strong>🚀 Quickstart</strong></a> ·
   <a href="https://saes-suite.github.io/saes/methodology/"><strong>📐 Statistical Methodology</strong></a> ·
   <a href="https://saes-suite.github.io/saes/api-reference/"><strong>🐍 Python API</strong></a>
@@ -56,7 +57,7 @@ pip install "saes[parquet]"
 pip install "saes[all]"
 ```
 
-> **Upgrading from SAES v1 (`1.x`)?** Version `2.0.0` consolidates the new architecture under the canonical `saes` PyPI package (`import saes`). If you maintain legacy v1 scripts, pin `pip install "SAES<2"`.
+> **Upgrading from SAES v1 (`1.x`)?** Version `2.0.0` consolidates the new architecture under the canonical `saes` PyPI package (`import saes`). If you maintain legacy v1 scripts, pin `pip install "SAES<2"` and see the [SAES v1.x Legacy Documentation](https://saes-suite.github.io/saes-legacy/).
 
 ---
 
@@ -102,6 +103,18 @@ make start-docs      # live reload
 make docs-preview    # exact strict GitHub Pages static build
 ```
 
+### Verification & End-to-End Smoke Test
+
+```bash
+# Run full lint, typecheck, and pytest suite
+make ci
+
+# Run headless end-to-end smoke test (3 domain case studies + walkthrough notebook)
+./examples/smoke_test.sh
+```
+
+See [`examples/README.md`](examples/README.md) for details on the bundled reproducible case studies and generated artifacts.
+
 ---
 
 ## 🛠️ Repository Architecture
@@ -112,4 +125,5 @@ make docs-preview    # exact strict GitHub Pages static build
 - `saes.reports`: Modular table renderers (`TableRendererRegistry`: LaTeX, PDF, DOCX, CSV, Markdown, HTML) and FAIR reproducibility pack generator.
 - `saes.visualization`: 10 registered static/interactive plotters (`PlotterRegistry`).
 - `saes.server`: Optional typed FastAPI REST backend (`:8060`) powering `saes-ui` and `saes-ai`.
+- `examples/`: Reproducible case studies, walkthrough Jupyter notebook, and headless verification script (`examples/smoke_test.sh`).
 - `docs/` & `mkdocs.yml`: Material for MkDocs documentation site auto-published to [GitHub Pages](https://saes-suite.github.io/saes/) on every release PR merge to `main`.
