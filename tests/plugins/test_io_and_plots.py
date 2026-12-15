@@ -60,6 +60,52 @@ def test_csv_jmetal_dir_and_zip_loaders(tmp_path: Path) -> None:
     assert coll_zip.get_reference("ZDT1") is not None
 
 
+def test_jmetal_dimensional_reference_front_matching(tmp_path: Path) -> None:
+    """jMetal referenceFronts/ uses <instance>.<m>D.csv (e.g. DTLZ1.3D.csv for 3-objective DTLZ1)."""
+    exp_dir = tmp_path / "jmetal_dtlz"
+    for alg, shift in (("NSGAII", 0.05), ("MOEAD", 0.02)):
+        inst_dir = exp_dir / alg / "DTLZ1"
+        inst_dir.mkdir(parents=True)
+        arr = np.array(
+            [
+                [0.5 + shift, 0.0, 0.0],
+                [0.0, 0.5 + shift, 0.0],
+                [0.0, 0.0, 0.5 + shift],
+            ]
+        )
+        np.savetxt(inst_dir / "FUN.0.csv", arr, delimiter=",")
+
+    ref_dir = exp_dir / "referenceFronts"
+    ref_dir.mkdir(parents=True)
+    # Place multiple dimensional variants + unrelated problem as in jMetal's resources/referenceFronts/
+    (ref_dir / "DTLZ1.2D.csv").write_text("0.0,0.5\n0.5,0.0\n", encoding="utf-8")
+    (ref_dir / "DTLZ1.3D.csv").write_text("0.5,0.0,0.0\n0.0,0.5,0.0\n0.0,0.0,0.5\n", encoding="utf-8")
+    (ref_dir / "DTLZ1.5D.csv").write_text("0.5,0,0,0,0\n0,0.5,0,0,0\n", encoding="utf-8")
+    (ref_dir / "WFG1.3D.csv").write_text("1,2,3\n3,2,1\n", encoding="utf-8")
+
+    coll = saes_pareto.load_directory(exp_dir)
+    # Only the actual experiment instance should appear — unrelated reference files must not pollute instances
+    assert coll.instances == ["DTLZ1"]
+    ref = coll.get_reference("DTLZ1")
+    assert ref is not None
+    assert ref.instance == "DTLZ1"
+    assert ref.n_objectives == 3
+    assert ref.n_points == 3
+
+    # Direct FrontCollection.get_reference() also resolves <instance>.<m>D keys
+    manual_ref = ref.model_copy(update={"instance": "DTLZ1.3D"})
+    manual_coll = saes_pareto.FrontCollection(
+        name="manual",
+        fronts=coll.fronts,
+        reference_fronts={"DTLZ1.3D": manual_ref},
+    )
+    resolved = manual_coll.get_reference("DTLZ1")
+    assert resolved is not None
+    assert resolved.n_objectives == 3
+    filtered = manual_coll.filter(instances=["DTLZ1"])
+    assert filtered.get_reference("DTLZ1") is not None
+
+
 @pytest.mark.parametrize("mode", ["runs", "representative", "attainment", "eaf-diff", "small-multiples", "pcp"])
 def test_all_2d_plot_modes_matplotlib_and_plotly(mode: str) -> None:
     coll = saes_pareto.create_demo_collection(n_runs=6, seed=42)

@@ -145,6 +145,7 @@ class CoverageRequest(BaseModel):
     instance: str
     algorithms: list[str] | None = None
     filter_dominated: bool = True
+    normalize: bool = True
 
 
 class ToDatasetRequest(BaseModel):
@@ -152,6 +153,7 @@ class ToDatasetRequest(BaseModel):
     indicators: list[str] = Field(default_factory=lambda: ["HV", "IGD+", "IGD", "EPS", "Spacing"])
     instances: list[str] | None = None
     algorithms: list[str] | None = None
+    normalize: bool = True
     seed: int = 42
 
 
@@ -479,6 +481,7 @@ def build_router() -> APIRouter:
                 req.instance,
                 algorithms=req.algorithms,
                 filter_dominated=req.filter_dominated,
+                normalize=req.normalize,
             )
         except ValueError as exc:
             raise HTTPException(status_code=400, detail=str(exc)) from exc
@@ -491,6 +494,7 @@ def build_router() -> APIRouter:
                 indicators=req.indicators,
                 instances=req.instances,
                 algorithms=req.algorithms,
+                normalize=req.normalize,
                 seed=req.seed,
             )
         except ValueError as exc:

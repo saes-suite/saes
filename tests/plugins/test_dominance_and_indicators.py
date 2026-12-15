@@ -123,3 +123,57 @@ def test_to_indicators_dataset_produces_valid_saes_dataset() -> None:
         assert rep.mean_hv is not None
         assert rep.mean_hv == pytest.approx(float(hv_ds), rel=1e-6, abs=1e-6)
         assert rep.mean_igd_plus == pytest.approx(float(igdp_ds), rel=1e-6, abs=1e-6)
+
+
+def test_indicator_normalization_by_reference_front_and_unnormalized_option() -> None:
+    """Default normalize=True uses reference-front bounds (jMetal); normalize=False uses raw objective space."""
+    ref = np.array([[0.0, 100.0], [5.0, 50.0], [10.0, 0.0]])
+    # Algorithm A shifted by (+1, +10) = (+0.1, +0.1) in reference-normalized [0, 1]^2 space
+    algo_a = ref + np.array([1.0, 10.0])
+    # Distant outlier algorithm B should NOT alter Algorithm A's normalized score
+    algo_b = ref + np.array([50.0, 500.0])
+
+    coll_single = saes_pareto.FrontCollection.from_arrays(
+        {"AlgoA": [algo_a]},
+        instance="Scaled",
+        reference_front=ref,
+    )
+    coll_with_outlier = saes_pareto.FrontCollection.from_arrays(
+        {"AlgoA": [algo_a], "OutlierB": [algo_b]},
+        instance="Scaled",
+        reference_front=ref,
+    )
+
+    ds_norm_single = coll_single.to_indicators_dataset(indicators=["IGD+", "EPS", "HV"], normalize=True)
+    ds_norm_both = coll_with_outlier.to_indicators_dataset(indicators=["IGD+", "EPS", "HV"], normalize=True)
+
+    for metric in ("IGD+", "EPS", "HV"):
+        v_single = float(
+            ds_norm_single.df[(ds_norm_single.df["algorithm"] == "AlgoA") & (ds_norm_single.df["metric"] == metric)][
+                "value"
+            ].iloc[0]
+        )
+        v_both = float(
+            ds_norm_both.df[(ds_norm_both.df["algorithm"] == "AlgoA") & (ds_norm_both.df["metric"] == metric)][
+                "value"
+            ].iloc[0]
+        )
+        assert v_single == pytest.approx(v_both, rel=1e-12)
+
+    # In reference-normalized space, shift (+1, +10) / (10, 100) = (+0.1, +0.1) => EPS = 0.1, IGD+ = sqrt(0.02)
+    eps_norm = float(ds_norm_single.df[ds_norm_single.df["metric"] == "EPS"]["value"].iloc[0])
+    igdp_norm = float(ds_norm_single.df[ds_norm_single.df["metric"] == "IGD+"]["value"].iloc[0])
+    assert eps_norm == pytest.approx(0.1, rel=1e-12)
+    assert igdp_norm == pytest.approx(np.sqrt(0.02), rel=1e-12)
+
+    # Unnormalized (normalize=False): matches raw compute_igd_plus / compute_additive_epsilon directly
+    ds_raw = coll_single.to_indicators_dataset(indicators=["IGD+", "EPS", "HV"], normalize=False)
+    eps_raw = float(ds_raw.df[ds_raw.df["metric"] == "EPS"]["value"].iloc[0])
+    igdp_raw = float(ds_raw.df[ds_raw.df["metric"] == "IGD+"]["value"].iloc[0])
+    assert eps_raw == pytest.approx(compute_additive_epsilon(algo_a, ref), rel=1e-12)
+    assert igdp_raw == pytest.approx(compute_igd_plus(algo_a, ref), rel=1e-12)
+    assert igdp_raw != pytest.approx(igdp_norm, rel=1e-2)
+
+    # Coverage representative scores also respect normalize=False
+    cov_raw = compute_coverage_and_representatives(coll_single, instance="Scaled", normalize=False)
+    assert cov_raw.representative_runs[0].mean_igd_plus == pytest.approx(igdp_raw, rel=1e-6)

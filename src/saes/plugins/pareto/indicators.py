@@ -21,7 +21,7 @@ from saes.plugins.pareto.dominance import (
     filter_nondominated_array,
     to_minimization_space,
 )
-from saes.plugins.pareto.models import FrontCollection
+from saes.plugins.pareto.models import FrontCollection, ParetoFront
 
 INDICATOR_DIRECTIONS: dict[str, bool] = {
     "HV": True,
@@ -202,14 +202,65 @@ def compute_hypervolume(
     return float(box_vol * np.mean(dominated))
 
 
+def prepare_indicator_space(
+    inst_fronts: list[ParetoFront],
+    ref_arr: np.ndarray,
+    minimize: tuple[bool, ...] | None = None,
+    *,
+    normalize: bool = True,
+) -> tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
+    """Prepare reference front, HV reference point, and linear transform parameters for indicator evaluation.
+
+    Returns ``(ref_eval, hv_ref, shift, scale)`` in minimization space where each front array ``arr`` is
+    mapped via ``(to_minimization_space(arr, minimize) - shift) / scale``.
+
+    - When ``normalize=True`` (default, matching jMetal): normalizes to ``[0, 1]^m`` using the reference
+      front's ideal and nadir bounds, with HV reference point ``1.1`` in every objective.
+    - When ``normalize=False``: evaluates indicators in raw minimization space (``shift=0``, ``scale=1``),
+      with HV reference point set to ``nadir + 0.1 * span`` across the instance's fronts and reference front.
+    """
+    m = ref_arr.shape[1]
+    ref_min = to_minimization_space(ref_arr, minimize)
+
+    if normalize:
+        ideal_min, nadir_min = compute_ideal_nadir([ref_arr], minimize=minimize)
+        span = np.where((nadir_min - ideal_min) > 1e-12, nadir_min - ideal_min, 1.0)
+        ref_eval = (ref_min - ideal_min) / span
+        hv_ref = np.full(m, 1.1, dtype=np.float64)
+        return ref_eval, hv_ref, ideal_min, span
+
+    all_arrays = [f.to_array() for f in inst_fronts if f.n_points > 0] + [ref_arr]
+    ideal_raw, nadir_raw = compute_ideal_nadir(all_arrays, minimize=minimize)
+    span_raw = np.where((nadir_raw - ideal_raw) > 1e-12, nadir_raw - ideal_raw, 1.0)
+    hv_ref_raw = nadir_raw + 0.1 * span_raw
+    return ref_min, hv_ref_raw, np.zeros(m, dtype=np.float64), np.ones(m, dtype=np.float64)
+
+
 def compute_indicators_dataset(
     collection: FrontCollection,
     indicators: tuple[str, ...] = ("HV", "IGD+", "IGD", "EPS", "Spacing"),
     *,
+    normalize: bool = True,
     filter_dominated: bool = True,
     seed: int = 42,
 ) -> Dataset:
-    """Compute multi-objective quality indicators across a FrontCollection and return a SAES Dataset."""
+    """Compute multi-objective quality indicators across a FrontCollection and return a SAES Dataset.
+
+    Parameters
+    ----------
+    collection:
+        Multi-run Pareto front collection with optional reference fronts.
+    indicators:
+        Sequence of indicator names (``HV``, ``IGD+``, ``IGD``, ``GD``, ``EPS``, ``Spacing``).
+    normalize:
+        When ``True`` (default, matching jMetal), normalize fronts against the reference front's
+        ideal/nadir bounds into ``[0, 1]^m`` before computing indicators. Set ``False`` to evaluate
+        indicators on unnormalized objective values.
+    filter_dominated:
+        When ``True``, filter each approximation front to non-dominated points prior to scoring.
+    seed:
+        Random seed used for Monte Carlo Hypervolume when ``n_objectives >= 4``.
+    """
     if not collection.fronts:
         raise ValueError("FrontCollection contains no approximation fronts.")
 
@@ -236,35 +287,33 @@ def compute_indicators_dataset(
         else:
             ref_arr = compute_accumulated_front(inst_fronts).to_array()
 
-        # Compute consistent per-instance normalization and HV nadir reference point
-        all_arrays = [f.to_array() for f in inst_fronts if f.n_points > 0] + [ref_arr]
-        ideal_min, nadir_min = compute_ideal_nadir(all_arrays, minimize=minimize)
-        span = np.where((nadir_min - ideal_min) > 1e-12, nadir_min - ideal_min, 1.0)
-
-        # Normalized space [0, 1]^m with HV reference point at 1.1 in every objective
-        ref_norm = (to_minimization_space(ref_arr, minimize) - ideal_min) / span
-        hv_ref_norm = np.full(ref_arr.shape[1], 1.1, dtype=np.float64)
+        ref_eval, hv_ref, shift, scale = prepare_indicator_space(
+            inst_fronts,
+            ref_arr,
+            minimize=minimize,
+            normalize=normalize,
+        )
 
         for front in inst_fronts:
             arr = front.to_array()
             if filter_dominated and arr.shape[0] > 0:
                 arr, _ = filter_nondominated_array(arr, minimize=minimize)
-            arr_norm = (to_minimization_space(arr, minimize) - ideal_min) / span if arr.shape[0] > 0 else arr
+            arr_eval = (to_minimization_space(arr, minimize) - shift) / scale if arr.shape[0] > 0 else arr
 
             for ind in normalized_inds:
                 ind_upper = ind.upper()
                 if ind_upper == "HV":
-                    val = compute_hypervolume(arr_norm, hv_ref_norm, minimize=None, seed=seed)
+                    val = compute_hypervolume(arr_eval, hv_ref, minimize=None, seed=seed)
                 elif ind_upper == "IGD+":
-                    val = compute_igd_plus(arr_norm, ref_norm, minimize=None)
+                    val = compute_igd_plus(arr_eval, ref_eval, minimize=None)
                 elif ind_upper == "IGD":
-                    val = compute_igd(arr_norm, ref_norm, minimize=None)
+                    val = compute_igd(arr_eval, ref_eval, minimize=None)
                 elif ind_upper == "GD":
-                    val = compute_gd(arr_norm, ref_norm, minimize=None)
+                    val = compute_gd(arr_eval, ref_eval, minimize=None)
                 elif ind_upper == "EPS":
-                    val = compute_additive_epsilon(arr_norm, ref_norm, minimize=None)
+                    val = compute_additive_epsilon(arr_eval, ref_eval, minimize=None)
                 elif ind_upper == "SPACING":
-                    val = compute_spacing(arr_norm, minimize=None)
+                    val = compute_spacing(arr_eval, minimize=None)
                 else:
                     continue
 

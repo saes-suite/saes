@@ -232,6 +232,37 @@ def load_csv(
     return FrontCollection(name=coll_name, fronts=tuple(fronts), reference_fronts=refs)
 
 
+def _match_reference_fronts(
+    candidate_refs: dict[str, ParetoFront],
+    instance_dims: dict[str, int],
+) -> dict[str, ParetoFront]:
+    """Attach candidate reference fronts to loaded instances with exact and jMetal ``<instance>.<m>D`` matching.
+
+    Prevents unrelated files from a shared jMetal ``referenceFronts/`` directory from polluting
+    ``FrontCollection.instances`` while automatically matching e.g. ``DTLZ1.3D.csv`` to 3-objective ``DTLZ1``.
+    """
+    if not candidate_refs or not instance_dims:
+        return {}
+
+    lower_map = {k.lower(): v for k, v in candidate_refs.items()}
+    matched: dict[str, ParetoFront] = {}
+
+    for inst, n_obj in instance_dims.items():
+        ref: ParetoFront | None = candidate_refs.get(inst)
+        if ref is None:
+            ref = lower_map.get(inst.lower())
+        if ref is None and n_obj > 0:
+            for sep in (".", "_", "-"):
+                cand = lower_map.get(f"{inst}{sep}{n_obj}d".lower())
+                if cand is not None and cand.n_objectives == n_obj:
+                    ref = cand
+                    break
+        if ref is not None:
+            matched[inst] = ref.model_copy(update={"instance": inst})
+
+    return matched
+
+
 def load_directory(
     root_dir: str | Path,
     *,
@@ -249,7 +280,10 @@ def load_directory(
               FUN.0.tsv  (or FUN.0.csv, FUN0.tsv, run_0.csv)
               FUN.1.tsv
         reference_dir/   (or root_dir/reference_fronts/ or root_dir/referenceFronts/)
-          <instance>.pf  (or <instance>.csv, <instance>.tsv)
+          <instance>.pf  (or <instance>.csv, <instance>.<m>D.csv, <instance>.tsv)
+
+    Reference files are matched by exact instance name first, then by jMetal's dimensional
+    naming convention (e.g. ``DTLZ1.3D.csv`` for 3-objective ``DTLZ1``).
     """
     root = Path(root_dir).resolve()
     if not root.is_dir():
@@ -257,7 +291,7 @@ def load_directory(
 
     min_tuple = tuple(minimize) if minimize is not None else ()
     fronts: list[ParetoFront] = []
-    refs: dict[str, ParetoFront] = {}
+    candidate_refs: dict[str, ParetoFront] = {}
 
     ref_dirs: list[Path] = []
     if reference_dir is not None:
@@ -268,13 +302,6 @@ def load_directory(
             ref_dirs.append(cpath)
 
     ref_dir_set = set(ref_dirs)
-    for rdir in ref_dirs:
-        for rf in sorted(rdir.iterdir()):
-            if rf.is_file() and rf.suffix.lower() in {".pf", ".csv", ".tsv", ".txt"}:
-                inst_name = rf.stem
-                loaded = load_reference_front(rf, instance=inst_name, minimize=minimize)
-                refs.update(loaded)
-
     for alg_dir in sorted(root.iterdir()):
         if not alg_dir.is_dir() or alg_dir in ref_dir_set or alg_dir.name.startswith("."):
             continue
@@ -310,6 +337,37 @@ def load_directory(
             f"No Pareto front files (e.g. <algorithm>/<instance>/FUN.<run>.tsv) found under '{root}'."
         )
 
+    instance_dims: dict[str, int] = {}
+    for f in fronts:
+        if f.instance not in instance_dims and f.n_objectives > 0:
+            instance_dims[f.instance] = f.n_objectives
+
+    # Build quick lookup of candidate stems to avoid parsing unrelated files in large referenceFronts/ dirs
+    wanted_stems: set[str] = set()
+    for inst, n_obj in instance_dims.items():
+        wanted_stems.add(inst.lower())
+        for sep in (".", "_", "-"):
+            wanted_stems.add(f"{inst}{sep}{n_obj}d".lower())
+
+    for rdir in ref_dirs:
+        for rf in sorted(rdir.iterdir()):
+            if not (rf.is_file() and rf.suffix.lower() in {".pf", ".csv", ".tsv", ".txt"}):
+                continue
+            stem_lower = rf.stem.lower()
+            if stem_lower in wanted_stems:
+                loaded = load_reference_front(rf, instance=rf.stem, minimize=minimize)
+                candidate_refs.update(loaded)
+            elif rf.suffix.lower() == ".csv":
+                # Check if this is a multi-instance tidy CSV (has 'instance' header)
+                try:
+                    first_line = rf.read_text(encoding="utf-8").splitlines()[0].lower()
+                    if "instance" in first_line:
+                        loaded = load_reference_front(rf, instance=rf.stem, minimize=minimize)
+                        candidate_refs.update(loaded)
+                except Exception:
+                    pass
+
+    refs = _match_reference_fronts(candidate_refs, instance_dims)
     return FrontCollection(name=name or root.name, fronts=tuple(fronts), reference_fronts=refs)
 
 
@@ -355,8 +413,12 @@ def load_zip(
         coll = load_csv(main_csv, minimize=minimize, name=name)
 
         refs = dict(coll.reference_fronts)
+        instance_dims = {f.instance: f.n_objectives for f in coll.fronts if f.n_objectives > 0}
+        candidate_refs: dict[str, ParetoFront] = {}
         for pf_file in sorted(extract_root.rglob("*.pf")):
-            refs.update(load_reference_front(pf_file, instance=pf_file.stem, minimize=minimize))
+            candidate_refs.update(load_reference_front(pf_file, instance=pf_file.stem, minimize=minimize))
+        if candidate_refs:
+            refs.update(_match_reference_fronts(candidate_refs, instance_dims))
 
         return coll.model_copy(update={"reference_fronts": refs})
 
