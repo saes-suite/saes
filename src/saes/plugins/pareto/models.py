@@ -149,9 +149,39 @@ class FrontCollection(BaseModel):
             and (run_set is None or f.run_id in run_set)
         ]
 
-    def get_reference(self, instance: str) -> ParetoFront | None:
-        """Return the reference Pareto front for ``instance`` if available."""
-        return self.reference_fronts.get(instance)
+    def get_reference(self, instance: str, *, n_objectives: int | None = None) -> ParetoFront | None:
+        """Return the reference Pareto front for ``instance`` if available.
+
+        Supports exact key lookup first, then falls back to jMetal-style dimensional
+        suffix matching (e.g. ``DTLZ1`` -> ``DTLZ1.3D``, ``DTLZ1_3D``, ``DTLZ1-3D``)
+        and case-insensitive matching when ``n_objectives`` is known or inferred from
+        the instance's approximation fronts.
+        """
+        exact = self.reference_fronts.get(instance)
+        if exact is not None:
+            return exact
+
+        if not self.reference_fronts:
+            return None
+
+        m = n_objectives
+        if m is None:
+            for f in self.fronts:
+                if f.instance == instance and not f.is_reference and f.n_objectives > 0:
+                    m = f.n_objectives
+                    break
+
+        lower_refs = {k.lower(): v for k, v in self.reference_fronts.items()}
+        if instance.lower() in lower_refs:
+            return lower_refs[instance.lower()]
+
+        if m is not None and m > 0:
+            for sep in (".", "_", "-"):
+                cand = f"{instance}{sep}{m}d".lower()
+                if cand in lower_refs:
+                    return lower_refs[cand]
+
+        return None
 
     def filter(
         self,
@@ -172,9 +202,15 @@ class FrontCollection(BaseModel):
             and (alg_set is None or f.algorithm in alg_set)
             and (run_set is None or f.run_id in run_set)
         )
-        kept_refs = {
-            k: v for k, v in self.reference_fronts.items() if inst_set is None or k in inst_set
-        }
+        if inst_set is None:
+            kept_refs = dict(self.reference_fronts)
+        else:
+            kept_refs = {k: v for k, v in self.reference_fronts.items() if k in inst_set}
+            for inst in inst_set:
+                if inst not in kept_refs:
+                    matched = self.get_reference(inst)
+                    if matched is not None:
+                        kept_refs[inst] = matched.model_copy(update={"instance": inst})
         return FrontCollection(name=self.name, fronts=kept_fronts, reference_fronts=kept_refs)
 
     def filter_nondominated(self) -> FrontCollection:
@@ -231,13 +267,23 @@ class FrontCollection(BaseModel):
         indicators: tuple[str, ...] | list[str] = ("HV", "IGD+", "IGD", "EPS", "Spacing"),
         instances: list[str] | None = None,
         algorithms: list[str] | None = None,
+        *,
+        normalize: bool = True,
         seed: int = 42,
     ) -> Dataset:
-        """Compute multi-objective quality indicators and return a canonical ``saes.Dataset``."""
+        """Compute multi-objective quality indicators and return a canonical ``saes.Dataset``.
+
+        Parameters
+        ----------
+        normalize:
+            When ``True`` (default, matching jMetal), normalize approximation and reference fronts
+            to ``[0, 1]^m`` using the reference front's ideal/nadir bounds before computing indicators.
+            Set to ``False`` to compute indicators directly in raw objective space.
+        """
         from saes.plugins.pareto.indicators import compute_indicators_dataset
 
         sub = self.filter(instances=instances, algorithms=algorithms)
-        return compute_indicators_dataset(sub, indicators=tuple(indicators), seed=seed)
+        return compute_indicators_dataset(sub, indicators=tuple(indicators), normalize=normalize, seed=seed)
 
     @classmethod
     def from_arrays(

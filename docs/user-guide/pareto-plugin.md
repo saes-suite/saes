@@ -62,7 +62,7 @@ Unlike core SAES scalar benchmarks (6 fixed columns: `algorithm, instance, metri
         └── ZDT1.pf
     ```
 
-    Each `FUN.<run>.tsv` / `.csv` / `.txt` and `.pf` file contains $m \ge 2$ numeric columns delimited by tabs, spaces, or commas (optional header row auto-detected).
+    Each `FUN.<run>.tsv` / `.csv` / `.txt` and `.pf` file contains $m \ge 2$ numeric columns delimited by tabs, spaces, or commas (optional header row auto-detected). Reference files in `reference_fronts/` or `referenceFronts/` are matched by exact instance name first, and then automatically by jMetal's dimensional suffix convention (e.g., `DTLZ1.3D.csv` for 3-objective `DTLZ1`, ignoring unrelated files in shared jMetal reference directories).
 
     ```python
     from saes.plugins import pareto
@@ -143,6 +143,7 @@ evaluated via deterministic Monte Carlo permutations ($B$ shuffles of run labels
 - **Set Coverage** (Zitzler & Thiele, 1999): $C(A, B) = \frac{|\{b \in B \mid \exists a \in A : a \preceq b\}|}{|B|} \in [0, 1]$, aggregated across all pairwise run combinations $(A_i, B_j)$.
 - **Hypervolume (`HV`)**: exact $O(N \log N)$ sweep for $m=2$, exact $z$-slice decomposition for $m=3$, and deterministic Monte Carlo for $m \ge 4$ (higher is better).
 - **Pareto-compliant `IGD+`** (Ishibuchi et al., 2015), classical `IGD`, `GD`, unary **Additive $\varepsilon$-indicator (`EPS`)**, and Schott's **`Spacing`** (lower is better).
+- **Normalization (`normalize=True` by default)**: `to_indicators_dataset()` and `coverage()` normalize approximation and reference fronts to $[0, 1]^m$ using the reference front's ideal/nadir bounds (matching jMetal), with HV reference point $1.1$ per objective. Pass `normalize=False` to evaluate indicators directly in raw objective space.
 
 ---
 
@@ -201,7 +202,11 @@ pdf_bytes, _, _ = pareto.export_plot(
 )
 
 # 7. Seamless bridge to Core SAES statistical suite (Friedman, Bayesian, TOST, LaTeX)
-dataset = fronts.to_indicators_dataset(indicators=["HV", "IGD+", "IGD", "EPS", "Spacing"])
+#    normalize=True (default) normalizes against the reference front (jMetal convention); pass normalize=False for raw space
+dataset = fronts.to_indicators_dataset(
+    indicators=["HV", "IGD+", "IGD", "EPS", "Spacing"],
+    normalize=True,
+)
 assert saes.validate(dataset).is_valid
 cd = saes.statistics.friedman_nemenyi(dataset, metric="IGD+")
 print(cd.summary())
