@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [Released]
+
+## [2.6.2] — 2026-12-15 (@rorro6787)
+
 ### Added
 
 - Added jMetal-style dimensional reference front matching (`<instance>.<m>D`, `<instance>_<m>D`, `<instance>-<m>D`, case-insensitive) in `saes.plugins.pareto` (`load_directory`, `load_zip`, `FrontCollection.get_reference()`, and `FrontCollection.filter()`) so files like `DTLZ1.3D.csv` automatically match 3-objective `DTLZ1` without polluting `FrontCollection.instances` with unrelated files from shared `referenceFronts/` directories.
@@ -15,8 +19,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - Updated default indicator normalization (`normalize=True`) in `saes.plugins.pareto.indicators` and `saes.plugins.pareto.dominance` to normalize approximation fronts using the reference front's ideal/nadir bounds (matching jMetal) instead of pooling all approximation fronts, making each algorithm's indicator values invariant to unrelated outlier algorithms.
-
-## [Released]
 
 ## [2.6.1] — 2026-12-11 (@rorro6787)
 
