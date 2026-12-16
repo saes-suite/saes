@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- Updated umbrella repository references in `description.md` (Zenodo release description) and `docs/rest-api.md` from `saes-bundle` to `saes-studio`.
+
 ## [Released]
 
 ## [2.6.2] — 2026-12-15 (@rorro6787)
