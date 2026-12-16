@@ -53,4 +53,4 @@ By default, `saes-api` runs in single-user mode directly over `SAES_DATASETS_DIR
 | `SAES_SESSION_TTL_HOURS` | `24` | Inactivity TTL before background session cleanup |
 | `SAES_RATE_LIMIT_RPM` | `0` *(disabled)* | Optional per-IP requests/minute limit (`429` with `Retry-After`) |
 
-For ready-to-run single-origin Nginx Docker Compose (`docker-compose.web.yml`) and Google Cloud Run manifests (`deploy/cloudrun/`), see the [`saes-bundle`](https://github.com/saes-suite/saes-bundle) umbrella repository.
+For ready-to-run single-origin Nginx Docker Compose (`docker-compose.web.yml`) and Google Cloud Run manifests (`deploy/cloudrun/`), see the [`saes-studio`](https://github.com/saes-suite/saes-studio) umbrella repository.
